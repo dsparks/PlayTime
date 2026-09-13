@@ -203,12 +203,13 @@ function advance(ms) {
   app.tick();
 }
 
-test('the buzzer goes at the stint boundary and pauses the clock', () => {
+test('the buzzer goes at the stint boundary without pausing the clock', () => {
   advance(4 * 60000);
   const g = app.S.game;
   eq(g.due, true, 'sub not flagged as due');
-  eq(g.running, false, 'clock should stop at the swap by default');
+  eq(g.running, true, 'a substitution alert must not stop the match clock');
   assert(shows('Swap them now'), 'no swap prompt: ' + screenText().slice(0, 300));
+  assert(shows('+0:00'), 'the overdue count-up is not visible');
 });
 
 test('"done" applies exactly the lineup that was on screen', () => {
@@ -312,6 +313,19 @@ test('nudging the clock changes the timer and nothing else', () => {
 
   app.setClock(t);   // put it back so later totals stay comparable
   assert(Math.abs(app.S.game.clockMs - t) < 100, 'clock did not return');
+});
+
+test('the live screen exposes the two thumb-friendly clock corrections', () => {
+  app.render();
+  assert(shows('-10s'), 'missing move-back control');
+  assert(shows('+30s'), 'missing advance control');
+});
+
+test('the rotation can be previewed during the match', () => {
+  app.open('sheet', { tab: 'rotation' });
+  assert(shows('Rotation'), 'rotation tab missing');
+  assert(shows('Q') || shows('1ST'), 'rotation has no period and time labels');
+  app.close();
 });
 
 /** Play real time in small steps, making each substitution as it falls due. */
@@ -442,8 +456,16 @@ test('app settings stay adjustable mid-match', () => {
   const S = app.S;
   app.open('setup', { tab: 'app' });
   const was = S.cfg.sound;
-  const toggle = buttons(layerEl).find(b => screenText(b).includes('Buzzer'));
-  assert(toggle, 'no buzzer toggle');
+  assert(shows('Alert volume') && shows('75%'), 'volume slider or value missing');
+  let slider = null;
+  walk(layerEl, n => { if (n.tagName === 'INPUT' && n.getAttribute('type') === 'range') slider = n; });
+  assert(slider, 'no volume range input');
+  slider.value = '35';
+  slider.handlers.input.forEach(fn => fn({ target: slider }));
+  eq(S.cfg.volume, 0.35, 'volume change was not saved to app state');
+  assert(shows('35%'), 'volume readout did not update');
+  const toggle = buttons(layerEl).find(b => /Mute sound|Unmute sound/.test(screenText(b)));
+  assert(toggle, 'no mute control');
   toggle.click();
   eq(S.cfg.sound, !was, 'could not silence the buzzer during a match');
   S.cfg.sound = was;
@@ -523,6 +545,7 @@ const SCENES = {
 
 const SHEETS = [
   ['minutes tab', () => app.open('sheet', { tab: 'minutes' })],
+  ['rotation tab', () => app.open('sheet', { tab: 'rotation' })],
   ['goals tab', () => app.open('sheet', { tab: 'goals' })],
   ['squad tab', () => app.open('sheet', { tab: 'squad' })],
   ['clock tab', () => app.open('sheet', { tab: 'clock' })],

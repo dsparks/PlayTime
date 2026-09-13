@@ -25,9 +25,9 @@ one tap away and out of the road.
    minutes everyone is on course for. Shuffle if you fancy a different one.
 3. **Kick off** — the clock is yours, because in this league nobody else
    is keeping one.
-4. **The buzzer goes every four minutes.** The clock stops, the screen
-   fills with two names in orange and two in teal, and one button says
-   *Done — play on*. Tap it when the swap has actually happened.
+4. **A chime sounds 30 seconds before each planned swap.** At the swap time,
+   the countdown becomes a count-up so you can see how overdue it is. The
+   match clock keeps running while you make the change.
 5. **Half time and full time** take care of themselves, with the score and
    everyone's minutes laid out, and a summary you can copy into the team
    chat.
@@ -71,12 +71,13 @@ game is running, so the plan cannot shift under your feet.
   for colour-blind coaches, which green-and-red does not — and both columns
   are labelled and arrowed anyway.
 - **The buzzer is a square-wave blast**, not a polite chime, because you
-  will be looking at the pitch and not at the phone. It vibrates too.
+  will be looking at the pitch and not at the phone. Its volume and mute
+  control are in Setup → App, and vibration can be controlled separately.
 - **Keepers are off by default.** Turn them on in Setup → Match and the
   violet keeper handling appears; leave them off and it stays completely
   out of sight.
-- **Subbing on the fly?** Turn off *Stop the clock at every swap* in
-  Setup → App and the clock runs straight through the buzzer.
+- **The clock stops only at period breaks.** Substitution alerts never stop
+  play; tap *Subs made* when the change has actually happened.
 - **Undo** is on the toast after every swap and goal, in the match sheet,
   and on Ctrl/Cmd-Z.
 - The screen is kept awake while the clock runs, and a reload mid-match

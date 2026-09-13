@@ -251,6 +251,11 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 }
 .hero .cd.warn { color: var(--off); }
 .hero .sub { margin-top: 7px; }
+.clock-nudges {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  max-width: 360px; margin: 10px auto 0;
+}
+.clock-nudges .btn { min-height: 48px; font-size: 16px; }
 .hero.due .cd {
   font-size: clamp(44px, 14vw, 76px);
   color: var(--off);
@@ -445,6 +450,15 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-3); }
 .legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+.rotation { display: flex; flex-direction: column; gap: 8px; }
+.rotation-row {
+  display: grid; grid-template-columns: 62px 1fr; gap: 10px; align-items: start;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.rotation-row:last-child { border-bottom: 0; }
+.rotation-time { color: var(--ink-3); font-size: 12px; padding-top: 3px; }
+.rotation-names { display: flex; flex-wrap: wrap; gap: 5px; }
+.rotation-names .chip { padding: 4px 8px; font-size: 13px; }
 
 /* ---- sheet ---- */
 /* Sheets sit above the half-time curtain — the curtain has a button that
@@ -493,6 +507,10 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .input:focus { outline: none; border-color: var(--on-fill); }
 .row { display: flex; gap: 8px; }
 .row .input { flex: 1; }
+.audio-control { padding: 13px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--raised); }
+.audio-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.volume-range { width: 100%; height: 44px; margin: 4px 0 8px; accent-color: var(--on-fill); cursor: pointer; }
+.volume-range:disabled { opacity: .45; }
 
 /* ---- toast ---- */
 .toast {
@@ -551,8 +569,9 @@ function defaults() {
       useGk: false,
       gkEvery: 2,        // keeper changes every N stints
       gkCounts: true,    // does time in goal count as playing time?
-      pauseAtSub: true,
+      pauseAtSub: false,
       sound: true,
+      volume: 0.75,
       haptics: true,
       theme: 'auto',
     },
@@ -832,6 +851,7 @@ function newGame(squad) {
     lastOff: {},
     pending: null,
     due: false,
+    warnedStint: null,
     goals: [],
     hist: [],
     tieOrder: squad.slice(),
@@ -969,7 +989,6 @@ function setClock(ms) {
 function raiseDue(endOfPeriod) {
   const g = S.game;
   g.due = true;
-  if (S.cfg.pauseAtSub && g.running) { syncClock(); g.running = false; g.runFrom = null; wake.off(); }
   if (endOfPeriod) {
     commit(g);
     g.state = (g.period >= S.cfg.periods) ? 'ft' : 'break';
@@ -998,7 +1017,7 @@ function applySubs() {
   g.stint = Math.min(g.stint + 1, stintsPerPeriod(S.cfg) - 1);
   g.due = false;
   g.pending = computePending(g, false);
-  if (S.cfg.pauseAtSub) { g.running = true; g.runFrom = Date.now(); g.runBase = g.clockMs; wake.on(); }
+  g.warnedStint = null;
   toast('Subs made', 'Undo', undo);
   save(); render();
 }
@@ -1018,6 +1037,7 @@ function startNextPeriod() {
   g.stint = 0;
   g.clockMs = 0; g.segStart = 0;
   g.state = 'live'; g.due = false;
+  g.warnedStint = null;
   g.running = true; g.runFrom = Date.now(); g.runBase = 0;
   g.pending = computePending(g, false);
   wake.on(); horn.unlock();
@@ -1119,14 +1139,15 @@ const horn = (() => {
     return ctx;
   };
   const blast = (freq, dur, at, vol) => {
-    if (!S.cfg.sound) return;
+    const volume = clamp(Number(S.cfg.volume == null ? 0.75 : S.cfg.volume), 0, 1);
+    if (!S.cfg.sound || volume <= 0) return;
     const c = ac(); if (!c) return;
     const t0 = c.currentTime + at;
     const gain = c.createGain();
     gain.connect(c.destination);
     gain.gain.setValueAtTime(0, t0);
-    gain.gain.linearRampToValueAtTime(vol, t0 + 0.012);
-    gain.gain.setValueAtTime(vol, t0 + dur - 0.05);
+    gain.gain.linearRampToValueAtTime(vol * volume, t0 + 0.012);
+    gain.gain.setValueAtTime(vol * volume, t0 + dur - 0.05);
     gain.gain.exponentialRampToValueAtTime(0.0005, t0 + dur);
     [0, 3.5].forEach((detune, i) => {
       const o = c.createOscillator();
@@ -1139,6 +1160,7 @@ const horn = (() => {
   };
   return {
     unlock() { ac(); },
+    subSoon() { blast(659, .16, 0, .26); blast(784, .20, .20, .26); },
     subDue() { blast(494, .34, 0, .38); blast(370, .46, .40, .38); },
     periodEnd() { blast(440, .28, 0, .4); blast(440, .28, .34, .4); blast(330, .7, .68, .4); },
     fullTime() { [0, .26, .52].forEach(t => blast(392, .2, t, .4)); blast(262, 1.0, .82, .42); },
@@ -1379,6 +1401,11 @@ function screenLineup() {
     ));
   }
 
+  body.append(h('div', { class: 'sec' },
+    h('div', { class: 'sec-head' }, lbl('Rotation preview')),
+    rotationPreview(g)
+  ));
+
   wrap.append(h('div', { class: 'dock' },
     h('button', {
       class: 'btn square', 'aria-label': 'Shuffle the starters',
@@ -1468,6 +1495,7 @@ function screenMatch() {
   /* hero: the one number that tells the coach what to do next */
   const bMs = boundaryMs(cfg, g.stint);
   const left = Math.max(0, bMs - g.clockMs);
+  const overdue = Math.max(0, g.clockMs - bMs);
   const isLast = g.stint >= spp - 1;
   body.append(h('div', { class: 'hero' + (g.due ? ' due' : ''), id: 'hero' },
     // only the label is announced — a countdown read out every second is
@@ -1478,10 +1506,13 @@ function screenMatch() {
     h('div', {
       class: 'cd fig' + (!g.due && left <= 30000 ? ' warn' : ''), id: 'hero-cd',
       role: 'timer', 'aria-hidden': 'true'
-    }, g.due ? 'SWAP' : mmss(left)),
+    }, g.due ? '+' + mmss(overdue) : mmss(left)),
     h('div', { class: 'sub note', id: 'hero-sub' },
       'Stint ' + (g.stint + 1) + ' of ' + spp + ' · ' + periodLong(g.period, cfg.periods) +
-      (g.running ? '' : ' · paused'))
+      (g.running ? '' : ' · paused')),
+    h('div', { class: 'clock-nudges' },
+      h('button', { class: 'btn', onclick: () => nudgeClock(-10), 'aria-label': 'Move clock back 10 seconds' }, '-10s'),
+      h('button', { class: 'btn', onclick: () => nudgeClock(30), 'aria-label': 'Advance clock 30 seconds' }, '+30s'))
   ));
 
   /* the board */
@@ -1566,6 +1597,27 @@ function boardEl(g) {
   );
 }
 
+function nudgeClock(sec) {
+  const g = S.game; if (!g) return;
+  syncClock();
+  setClock(g.clockMs + sec * 1000);
+}
+
+function rotationPreview(g) {
+  const proj = project(g, S.cfg, S.roster, orderOf);
+  if (!proj.stints.length) return h('div', { class: 'empty' }, 'No playing time remains.');
+  return h('div', { class: 'rotation' }, proj.stints.map((s, i) => {
+    const start = i === 0 ? g.clockMs : s.stint * stintMs(S.cfg);
+    const players = s.gk ? [s.gk, ...s.field] : s.field;
+    return h('div', { class: 'rotation-row' },
+      h('div', { class: 'rotation-time fig' }, periodName(s.period, S.cfg.periods) + ' ' + mmss(start)),
+      h('div', { class: 'rotation-names' }, players.map(id =>
+        h('span', { class: 'chip ' + (id === s.gk ? 'keeper' : 'pitch') }, nameOf(id),
+          id === s.gk ? h('span', { class: 't' }, 'GK') : null)))
+    );
+  }));
+}
+
 /* ======================= overlays: sheets & curtains ================ */
 function paintLayer() {
   const layer = document.getElementById('layer');
@@ -1608,12 +1660,13 @@ function sheet(title, bodyKids, footKids) {
 /* --- match sheet: minutes / goals / squad / clock --- */
 function sheetMatch(tab) {
   const g = S.game;
-  const tabs = [['minutes', 'Minutes'], ['goals', 'Goals'], ['squad', 'Squad'], ['clock', 'Clock']];
+  const tabs = [['minutes', 'Minutes'], ['rotation', 'Rotation'], ['goals', 'Goals'], ['squad', 'Squad'], ['clock', 'Clock']];
   const seg = h('div', { class: 'segs', style: { marginBottom: '14px' } },
     tabs.map(([k, t]) => h('button', { class: tab === k ? 'on' : '', onclick: () => open('sheet', { tab: k }) }, t)));
 
   let panel;
   if (tab === 'minutes') panel = panelMinutes(g);
+  else if (tab === 'rotation') panel = rotationPreview(g);
   else if (tab === 'goals') panel = panelGoals(g);
   else if (tab === 'squad') panel = panelSquad(g);
   else panel = panelClock(g);
@@ -1937,10 +1990,33 @@ function setupMatch(inPlay) {
 
 function setupApp() {
   const cfg = S.cfg;
+  const volumePct = Math.round(clamp(Number(cfg.volume == null ? 0.75 : cfg.volume), 0, 1) * 100);
+  const volumeValue = h('span', { class: 'fig', id: 'volume-value' }, volumePct + '%');
+  const volume = h('input', {
+    class: 'volume-range', type: 'range', min: 0, max: 100, step: 5, value: volumePct,
+    'aria-label': 'Alert volume', disabled: !cfg.sound,
+    oninput: (e) => {
+      cfg.volume = clamp(Number(e.target.value) / 100, 0, 1);
+      volumeValue.textContent = Math.round(cfg.volume * 100) + '%';
+      save();
+    }
+  });
   return h('div', null,
-    switchRow('Stop the clock at every swap',
-      'The buzzer pauses the clock; “Done” starts it again. Turn off if you sub on the fly.', 'pauseAtSub'),
-    switchRow('Buzzer', 'A loud two-tone blast at every swap, break and full time.', 'sound'),
+    h('div', { class: 'audio-control' },
+      h('div', { class: 'audio-head' },
+        h('div', null,
+          h('div', { class: 'nm' }, 'Alert volume'),
+          h('div', { class: 'note' }, cfg.sound ? 'Chimes and period whistles' : 'Sound is muted')),
+        volumeValue),
+      volume,
+      h('button', {
+        class: 'btn' + (cfg.sound ? ' danger' : ' go'), style: { width: '100%' },
+        'aria-pressed': cfg.sound ? 'false' : 'true',
+        onclick: () => { cfg.sound = !cfg.sound; save(); render(); }
+      }, cfg.sound ? 'Mute sound' : 'Unmute sound')
+    ),
+    h('div', { class: 'note', style: { margin: '9px 0 12px' } },
+      'A warning sounds 30 seconds before each swap, again when it is due, and at every period break.'),
     switchRow('Vibrate', 'In case the phone is in a pocket.', 'haptics'),
     h('hr', { class: 'hr' }),
     lbl('Screen'),
@@ -2054,6 +2130,14 @@ function tick() {
   const bMs = boundaryMs(cfg, g.stint);
   const spp = stintsPerPeriod(cfg);
 
+  // Give the coach one early warning without interrupting play.
+  if (g.state === 'live' && !g.due && g.running && bMs < periodMs(cfg) &&
+      bMs - g.clockMs <= 30000 && g.warnedStint !== g.stint) {
+    g.warnedStint = g.stint;
+    horn.subSoon(); buzz([100, 70, 100]);
+    save();
+  }
+
   // The period ending is checked on its own, so a coach who subs on the
   // fly and never taps "subs made" still gets a half-time whistle.
   if (g.state === 'live' && g.clockMs >= periodMs(cfg) - 1) { raiseDue(true); return; }
@@ -2071,10 +2155,10 @@ function tick() {
   if (pc) pc.classList.toggle('live', !!g.running);
 
   const cd = document.getElementById('hero-cd');
-  if (cd && !g.due) {
+  if (cd) {
     const left = Math.max(0, bMs - g.clockMs);
-    cd.textContent = mmss(left);
-    cd.classList.toggle('warn', left <= 30000);
+    cd.textContent = g.due ? '+' + mmss(g.clockMs - bMs) : mmss(left);
+    cd.classList.toggle('warn', !g.due && left <= 30000);
   }
   const sub = document.getElementById('hero-sub');
   if (sub && !g.due) {

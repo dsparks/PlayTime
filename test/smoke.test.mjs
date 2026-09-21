@@ -175,6 +175,27 @@ test('starting a match shows a lineup with the right shape', () => {
   assert(shows('If it all goes to plan'), 'no projection');
 });
 
+test('tapping a starter then a bench player swaps them in the lineup', () => {
+  const g = app.S.game;
+  const before = g.pending.field.slice();
+  const benchId = g.squad.find(id => !before.includes(id) && id !== g.pending.gk);
+  const starter = before[0];
+  const name = (id) => app.S.roster.find(x => x.id === id).name;
+  const chipFor = (id) => buttons(appEl).find(b => /\bchip\b/.test(b.className) && screenText(b).startsWith(name(id)));
+  chipFor(starter).click();
+  assert(shows('Now tap who swaps with them'), 'no pick prompt');
+  chipFor(benchId).click();
+  const after = app.S.game.pending.field;
+  assert(after.includes(benchId) && !after.includes(starter), 'swap did not take: ' + after.map(name).join(','));
+  eq(after.length, before.length, 'pitch size changed');
+  // two bench players: nothing happens
+  const bench2 = app.S.game.squad.filter(id => !after.includes(id) && id !== app.S.game.pending.gk);
+  if (bench2.length >= 2) {
+    chipFor(bench2[0]).click(); chipFor(bench2[1]).click();
+    eq(app.S.game.pending.field.join(), after.join(), 'bench-bench tap should be a no-op');
+  }
+});
+
 test('kick-off puts the planned lineup on the pitch and starts the clock', () => {
   const S = app.S;
   const planned = S.game.pending.field.slice();
@@ -282,8 +303,52 @@ test('sending a player home backfills the shirt', () => {
   g2.pending.field.forEach(id => assert(id !== victim, 'planned back on after going home'));
 });
 
+test('the match menu lists every page and each page builds', () => {
+  app.open('sheet', { tab: 'menu' });
+  for (const t of ['Fix the clock', 'Goals', 'Swap two players now', 'Late arrival or gone home', 'Minutes so far', 'Rotation plan', 'End the period or match', 'Setup'])
+    assert(shows(t), 'menu missing: ' + t);
+  // the menu opens each page, and each page has a way back
+  const first = buttons(layerEl).find(b => screenText(b).includes('Fix the clock'));
+  first.click();
+  assert(shows('Jump to a swap'), 'clock page did not open from the menu');
+  const back = buttons(layerEl).find(b => b.attrs['aria-label'] === 'Back');
+  assert(back, 'no back button on a page');
+  back.click();
+  assert(shows('Minutes so far'), 'back did not return to the menu');
+  app.close();
+});
+
+test('undo is labelled with what it will undo', () => {
+  app.addGoal(true, null);
+  app.render();
+  assert(shows('Undo goal'), 'no labelled undo after a goal: ' + screenText(appEl).slice(0, 300));
+  const btn = buttons(appEl).find(b => screenText(b).includes('Undo goal'));
+  const n = app.S.game.goals.length;
+  btn.click();
+  eq(app.S.game.goals.length, n - 1, 'undo did not remove the goal');
+});
+
+test('the clock can be set from the kick-off wall time', () => {
+  app.open('sheet', { tab: 'clock' });
+  let input = null;
+  walk(layerEl, n => { if (n.attrs && n.attrs.type === 'time') input = n; });
+  assert(input, 'no kick-off time field');
+  app.syncClock();
+  const was = app.S.game.clockMs;
+  const d = new Date(Date.now() - 7 * 60000);
+  const v = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  (input.handlers.change || []).forEach(f => f({ target: { value: v } }));
+  const ms = app.S.game.clockMs;
+  // the field is minute-precise, so up to 59s of the current minute is fine
+  assert(ms >= 6.9 * 60000 && ms <= 8.1 * 60000, 'clock should read about 7:00, got ' + ms);
+  assert(shows('Undo clock change'), 'clock change should be undoable by name');
+  app.undo();
+  assert(Math.abs(app.S.game.clockMs - was) < 2000, 'undoing a clock change should put the clock back to ' + was + ', got ' + app.S.game.clockMs);
+  app.close();
+});
+
 test('every sheet builds without throwing', () => {
-  for (const tab of ['minutes', 'goals', 'squad', 'clock']) {
+  for (const tab of ['menu', 'minutes', 'goals', 'squad', 'roster', 'clock', 'end', 'rotation']) {
     app.open('sheet', { tab });
     assert(layerEl.childNodes.length > 0, 'sheet ' + tab + ' rendered nothing');
   }
@@ -298,17 +363,33 @@ test('every sheet builds without throwing', () => {
   walk(layerEl, n => assert(!/\bsheet\b/.test(n.className || ''), 'a sheet is still open'));
 });
 
-test('nudging the clock changes the timer and nothing else', () => {
+test('moving the clock moves the minutes of whoever is on the pitch', () => {
   const g = app.S.game;
+  app.syncClock();
   const before = Object.fromEntries(g.squad.map(id => [id, app.playedNow(g, id)]));
+  const pitch = app.onPitch(g);
   const t = g.clockMs;
 
-  app.setClock(t - 30000);
-  const g2 = app.S.game;
-  assert(Math.abs(g2.clockMs - (t - 30000)) < 50, 'clock did not move');
+  // skipped ahead three minutes: the pitch played them, the bench did not
+  app.setClock(t + 3 * 60000);
+  let g2 = app.S.game;
+  assert(Math.abs(g2.clockMs - (t + 3 * 60000)) < 50, 'clock did not move');
   g2.squad.forEach(id => {
-    const drift = Math.abs(app.playedNow(g2, id) - before[id]);
-    assert(drift < 100, `${id}'s minutes moved by ${drift}ms when only the clock should have`);
+    const d = app.playedNow(g2, id) - before[id];
+    if (pitch.includes(id)) assert(Math.abs(d - 3 * 60000) < 100, `${id} on the pitch should gain 3:00, gained ${d}ms`);
+    else assert(Math.abs(d) < 100, `${id} on the bench should gain nothing, gained ${d}ms`);
+  });
+
+  // and back again: the same minutes come off (a rewind never goes below
+  // the start of the current stint, so stay within it here)
+  const back = Math.max(t - 30000, g2.segStart);
+  app.setClock(back);
+  g2 = app.S.game;
+  g2.squad.forEach(id => {
+    const d = app.playedNow(g2, id) - before[id];
+    const expect = pitch.includes(id) ? back - t : 0;
+    assert(Math.abs(d - expect) < 100, `${id} after rewind: expected ${expect}ms, got ${d}ms`);
+    assert(app.playedNow(g2, id) >= 0, 'minutes went negative');
   });
 
   app.setClock(t);   // put it back so later totals stay comparable
@@ -345,6 +426,24 @@ test('the period ends on its own and raises the half-time curtain', () => {
   eq(g2.running, false);
   assert(shows('Half time'), 'no half-time curtain: ' + screenText().slice(0, 200));
   assert(shows('Start the 2nd half'), 'no way to restart');
+  assert(shows('Break so far'), 'no break timer');
+  assert(shows('Already kicked off'), 'no forgotten-restart path');
+  // a long break flips the curtain into nagging mode
+  g2.breakAt = Date.now() - 4 * 60000;
+  g2.nagAt = 0;
+  app.tick();
+  const cur = document.getElementById('curtain-break');
+  assert(cur && cur.classList.contains('overlong'), 'break should be flagged as overlong');
+  assert(g2.nagAt > 0, 'a long break should have nagged');
+  // the restart lineup can be rearranged in place
+  const p = g2.pending;
+  const starter = p.field[0];
+  const benchId = g2.squad.find(id => !p.field.includes(id) && id !== p.gk && !g2.out.includes(id));
+  const name = (id) => app.S.roster.find(x => x.id === id).name;
+  const chipFor = (id) => buttons(layerEl).find(b => /\bchip\b/.test(b.className) && screenText(b).startsWith(name(id)));
+  chipFor(starter).click(); chipFor(benchId).click();
+  assert(g2.pending.field.includes(benchId) && !g2.pending.field.includes(starter), 'break-time swap did not take');
+  assert(g2.pending.in.includes(benchId) || g2.field.includes(benchId), 'board should reflect the swap');
 });
 
 test('the second half starts fresh with a fair lineup', () => {
@@ -544,6 +643,9 @@ const SCENES = {
 };
 
 const SHEETS = [
+  ['match menu', () => app.open('sheet', { tab: 'menu' })],
+  ['roster page', () => app.open('sheet', { tab: 'roster' })],
+  ['end page', () => app.open('sheet', { tab: 'end' })],
   ['minutes tab', () => app.open('sheet', { tab: 'minutes' })],
   ['rotation tab', () => app.open('sheet', { tab: 'rotation' })],
   ['goals tab', () => app.open('sheet', { tab: 'goals' })],

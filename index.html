@@ -512,10 +512,37 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .volume-range { width: 100%; height: 44px; margin: 4px 0 8px; accent-color: var(--on-fill); cursor: pointer; }
 .volume-range:disabled { opacity: .45; }
 
+/* ---- match menu: a list of verbs, one per line ---- */
+.menu { display: flex; flex-direction: column; gap: 8px; }
+
+/* ---- undo: always visible, always says what it will undo ---- */
+.undo-row { padding: 6px var(--pad) 0; display: flex; justify-content: center; }
+.undo-btn {
+  min-height: 36px; padding: 0 14px; border-radius: 999px;
+  font-size: 13px; font-weight: 750; letter-spacing: .02em;
+  color: var(--ink-2); background: var(--sunk);
+}
+.undo-btn:active { background: var(--line); }
+
+/* ---- set-the-clock ---- */
+.clock-range { width: 100%; height: 44px; margin: 0; accent-color: var(--on-fill); cursor: pointer; }
+.clock-ticks { margin: 0 8px; height: 6px; }
+.clock-ticks .tick { background: var(--line-hard); opacity: 1; }
+.row input[type="time"].input { flex: 0 0 auto; width: 128px; }
+
+/* ---- break timer: quiet until the break runs long ---- */
+.break-timer { text-align: right; flex: 0 0 auto; }
+.break-timer .fig { font-size: 30px; line-height: 1; margin-top: 4px; }
+.break-timer .break-warn { display: none; color: var(--off); font-weight: 700; margin-top: 4px; }
+.curtain.overlong .break-timer .fig { color: var(--off); animation: pulse 1.15s ease-in-out infinite; }
+.curtain.overlong .break-timer .break-warn { display: block; }
+.curtain.overlong .break-go { background: var(--off-fill); border-color: var(--off-fill); color: var(--off-ink); }
+@media (prefers-reduced-motion: reduce) { .curtain.overlong .break-timer .fig { animation: none; } }
+
 /* ---- toast ---- */
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 90;
+  bottom: calc(126px + env(safe-area-inset-bottom)); z-index: 90;
   display: flex; align-items: center; gap: 12px;
   background: var(--ink); color: var(--ground);
   padding: 11px 14px; border-radius: var(--r-md);
@@ -573,6 +600,7 @@ function defaults() {
       sound: true,
       volume: 0.75,
       haptics: true,
+      keepAlive: false,  // silent audio loop to keep the horn alive with the screen off
       theme: 'auto',
     },
     game: null,
@@ -659,6 +687,7 @@ const periodName = (n, total) => total === 4 ? 'Q' + n : (n === 1 ? '1ST' : '2ND
 const periodLong = (n, total) => total === 4
   ? ['1st quarter', '2nd quarter', '3rd quarter', '4th quarter'][n - 1]
   : (n === 1 ? '1st half' : '2nd half');
+const BREAK_NAG_MS = 3 * 60000;   // a break longer than this is probably a forgotten restart
 const breakName = (n, total) => (total === 2 && n === 1) ? 'Half time' : 'End of ' + periodLong(n, total);
 
 /* ======================================================================
@@ -713,12 +742,15 @@ function pickKeeper(eligible, ctx, avoid) {
    whoever has been sitting longest. Because the ones coming on are by
    definition the least-played, they will not be picked to come straight
    off again — the rule is self-stabilising, and it self-corrects after
-   any manual swap, late arrival or early departure. */
+   any manual swap, late arrival or early departure.
+   When minutes will not divide evenly, somebody gets an extra stint; among
+   otherwise-tied players that goes to whoever has spent longest in goal. */
 function pickField(candidates, n, ctx) {
   const on = new Set(ctx.onPitch);
   return candidates.slice().sort((a, b) =>
     (ctx.fair[a] || 0) - (ctx.fair[b] || 0) ||
     (on.has(a) ? 1 : 0) - (on.has(b) ? 1 : 0) ||
+    (ctx.gkMs[b] || 0) - (ctx.gkMs[a] || 0) ||
     (ctx.lastOff[a] || 0) - (ctx.lastOff[b] || 0) ||
     ctx.order(a) - ctx.order(b)
   ).slice(0, Math.max(0, n));
@@ -913,12 +945,16 @@ function commit(g) {
   g.segStart = g.clockMs;
 }
 
-function snapshot(g) {
+function snapshot(g, label) {
   const rest = Object.assign({}, g);
   delete rest.hist;
-  g.hist.push(JSON.parse(JSON.stringify(rest)));
+  const snap = JSON.parse(JSON.stringify(rest));
+  snap.undoLabel = label || 'last change';
+  g.hist.push(snap);
   if (g.hist.length > 12) g.hist.shift();
 }
+// What the Undo button would revert, in words.
+const undoLabel = (g) => g && g.hist.length ? g.hist[g.hist.length - 1].undoLabel : null;
 
 /* Undo rolls back the decision, not the clock. The match kept going while
    the coach worked out that they had tapped the wrong name, so the time
@@ -927,8 +963,11 @@ function undo() {
   const g = S.game;
   if (!g || !g.hist.length) return false;
   const h = g.hist.pop();
+  const label = h.undoLabel;
+  delete h.undoLabel;
   const hist = g.hist;
-  const keepClock = h.period === g.period;
+  // ...except when the decision *was* the clock: then the clock goes back.
+  const keepClock = h.period === g.period && label !== 'clock change';
   const live = { clockMs: g.clockMs, running: g.running, runFrom: g.runFrom, runBase: g.runBase };
   S.game = Object.assign(h, { hist });
   if (keepClock) Object.assign(S.game, live);
@@ -951,6 +990,7 @@ function startClock() {
   g.running = true;
   g.runFrom = Date.now();
   g.runBase = g.clockMs;
+  lineupPick = null;
   horn.unlock();
   wake.on();
   save(); render();
@@ -967,18 +1007,20 @@ function syncClock() {
   if (!g || !g.running || g.runFrom == null) return;
   g.clockMs = Math.min(periodMs(S.cfg), g.runBase + (Date.now() - g.runFrom));
 }
-/* Nudging the clock corrects the timer, nothing else. The current shift
-   slides along with it, so everyone's minutes read exactly the same
-   before and after — banking them first would credit the rewound
-   seconds twice. The stint counter stays where the real subs happened. */
+/* Moving the clock says "this much game has actually happened". The
+   usual reason is a period that started without the clock running, and
+   the children on the pitch really did play those minutes — so they are
+   credited to whoever is out there now, and taken back off them if the
+   clock is rewound. The stint counter stays where the real subs happened. */
 function setClock(ms) {
   const g = S.game; if (!g) return;
   syncClock();
-  snapshot(g);
+  snapshot(g, 'clock change');
   const next = clamp(ms, 0, periodMs(S.cfg));
-  const delta = next - g.clockMs;
   g.clockMs = next;
-  g.segStart = clamp(g.segStart + delta, 0, next);
+  // the current shift stays anchored, so the players on the pitch gain
+  // (or lose) exactly the time the clock moved; never below zero for it
+  g.segStart = Math.min(g.segStart, next);
   g.runBase = g.clockMs; g.runFrom = Date.now();
   g.due = false;
   g.pending = computePending(g, false);
@@ -989,9 +1031,11 @@ function setClock(ms) {
 function raiseDue(endOfPeriod) {
   const g = S.game;
   g.due = true;
+  g.nagAt = Date.now();          // the last time we shouted about this
   if (endOfPeriod) {
     commit(g);
     g.state = (g.period >= S.cfg.periods) ? 'ft' : 'break';
+    g.breakAt = Date.now();
     g.running = false; g.runFrom = null; wake.off();
     if (g.state === 'ft') { horn.fullTime(); buzz([220, 90, 220, 90, 420]); }
     else { horn.periodEnd(); buzz([200, 100, 200, 100, 200]); }
@@ -1004,7 +1048,7 @@ function raiseDue(endOfPeriod) {
 /* Apply the lineup the coach has been looking at, and start the next stint. */
 function applySubs() {
   const g = S.game; if (!g) return;
-  snapshot(g);
+  snapshot(g, 'subs');
   commit(g);
   const p = g.pending || computePending(g, false);
   if (p) {
@@ -1024,7 +1068,7 @@ function applySubs() {
 
 function startNextPeriod() {
   const g = S.game; if (!g) return;
-  snapshot(g);
+  snapshot(g, 'period start');
   commit(g);
   const p = g.pending || computePending(g, false);
   if (p) {
@@ -1040,6 +1084,7 @@ function startNextPeriod() {
   g.warnedStint = null;
   g.running = true; g.runFrom = Date.now(); g.runBase = 0;
   g.pending = computePending(g, false);
+  lineupPick = null;
   wake.on(); horn.unlock();
   save(); render();
 }
@@ -1060,7 +1105,7 @@ function swap(a, b) {
   // two on the bench, or two in the same outfield role: nothing to swap
   if (!isGk(a) && !isGk(b) && onF(a) === onF(b)) return;
 
-  snapshot(g); commit(g);
+  snapshot(g, 'swap'); commit(g);
 
   if (isGk(a) || isGk(b)) {
     const other = isGk(a) ? b : a;
@@ -1081,7 +1126,7 @@ function swap(a, b) {
 
 function setAvailable(id, available) {
   const g = S.game; if (!g) return;
-  snapshot(g); commit(g);
+  snapshot(g, available ? 'arrival' : 'departure'); commit(g);
   if (available) {
     g.out = g.out.filter(x => x !== id);
     if (!g.squad.includes(id)) g.squad.push(id);
@@ -1111,7 +1156,7 @@ function setAvailable(id, available) {
 /* ------------------------------- goals ----------------------------- */
 function addGoal(us, pid) {
   const g = S.game; if (!g) return;
-  snapshot(g);
+  snapshot(g, 'goal');
   g.goals.push({ id: uid(), us, pid: pid || null, period: g.period, ms: g.clockMs, at: Date.now() });
   buzz(us ? [40, 60, 40] : [70]);
   if (us) horn.goal();
@@ -1120,9 +1165,36 @@ function addGoal(us, pid) {
 }
 function removeGoal(id) {
   const g = S.game; if (!g) return;
-  snapshot(g);
+  snapshot(g, 'goal removal');
   g.goals = g.goals.filter(x => x.id !== id);
   save(); render();
+}
+
+/* Rearranging a lineup that has not taken the field yet (before kick-off,
+   or during a break). It edits the plan, not the match, so it is not
+   undoable and no minutes move. Returns true when something changed. */
+function pendingSwap(g, a, b) {
+  const p = g.pending; if (!p || a === b) return false;
+  const isGk = (id) => p.gk === id;
+  const onF = (id) => p.field.includes(id);
+  if (!isGk(a) && !isGk(b) && onF(a) === onF(b)) return false;
+  if (isGk(a) || isGk(b)) {
+    const other = isGk(a) ? b : a, oldGk = p.gk;
+    p.gk = other;
+    p.field = onF(other) ? p.field.map(x => x === other ? oldGk : x) : p.field.slice();
+  } else {
+    const onId = onF(a) ? a : b, offId = onF(a) ? b : a;
+    p.field = p.field.map(x => x === onId ? offId : x);
+  }
+  if (g.state === 'break') {
+    // keep the board honest about who actually moves at the restart
+    const now = new Set(onPitch(g)), next = new Set(p.gk ? [p.gk, ...p.field] : p.field);
+    p.out = [...now].filter(x => !next.has(x));
+    p.in = [...next].filter(x => !now.has(x));
+    p.gkTo = p.gk;
+  }
+  save();
+  return true;
 }
 function score(g) {
   return g.goals.reduce((a, x) => (x.us ? a.us++ : a.them++, a), { us: 0, them: 0 });
@@ -1177,14 +1249,56 @@ const wake = (() => {
   let lock = null;
   return {
     async on() {
-      try { if ('wakeLock' in navigator) lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+      try {
+        if ('wakeLock' in navigator) {
+          lock = await navigator.wakeLock.request('screen');
+          lock.addEventListener('release', () => { lock = null; });
+        }
+      } catch (e) { lock = null; }
+      keepAlive.sync();
     },
-    off() { try { lock && lock.release(); } catch (e) {} lock = null; },
+    off() { try { lock && lock.release(); } catch (e) {} lock = null; keepAlive.sync(); },
     reacquire() { if (S.game && S.game.running) this.on(); },
+    held() { return !!lock; },
   };
 })();
+
+/* Best-effort background audio. A silent looping track keeps the audio
+   session alive on some phones, so the horn can still sound with the
+   screen off. Off by default; honestly labelled in Setup. */
+const keepAlive = (() => {
+  let el = null;
+  const silentWav = () => {
+    const n = 8000, hdr = 44, buf = new Uint8Array(hdr + n);
+    const w32 = (o, v) => { for (let i = 0; i < 4; i++) buf[o + i] = (v >>> (8 * i)) & 255; };
+    const w16 = (o, v) => { buf[o] = v & 255; buf[o + 1] = (v >>> 8) & 255; };
+    const tag = (o, s) => { for (let i = 0; i < 4; i++) buf[o + i] = s.charCodeAt(i); };
+    tag(0, 'RIFF'); w32(4, 36 + n); tag(8, 'WAVE'); tag(12, 'fmt '); w32(16, 16); w16(20, 1); w16(22, 1);
+    w32(24, 8000); w32(28, 8000); w16(32, 1); w16(34, 8); tag(36, 'data'); w32(40, n);
+    buf.fill(128, hdr);
+    let s = ''; buf.forEach(b => { s += String.fromCharCode(b); });
+    return 'data:audio/wav;base64,' + btoa(s);
+  };
+  return {
+    sync() {
+      const want = !!(S.cfg.keepAlive && S.game && S.game.running && typeof Audio === 'function');
+      if (want && !el) {
+        try { el = new Audio(silentWav()); el.loop = true; el.volume = 0.01; el.play().catch(() => {}); } catch (e) { el = null; }
+      } else if (!want && el) {
+        try { el.pause(); } catch (e) {} el = null;
+      }
+    },
+  };
+})();
+
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { wake.reacquire(); tick(); }
+  if (document.visibilityState === 'visible') {
+    wake.reacquire();
+    // Whatever went off while the screen was dark, say so now.
+    const g = S.game;
+    if (g && g.due && g.state === 'live') { horn.subDue(); buzz([180, 90, 180]); g.nagAt = Date.now(); }
+    tick();
+  }
   else save(true);
 });
 window.addEventListener('pagehide', () => save(true));
@@ -1375,15 +1489,16 @@ function screenLineup() {
   body.append(h('div', { class: 'sec' },
     h('div', { class: 'sec-head' }, lbl('On the field'), h('div', { class: 'note' }, p.field.length + (p.gk ? 1 : 0) + ' out')),
     h('div', { class: 'strip-row' },
-      p.gk && chip(p.gk, 'keeper', 'GK'),
-      p.field.map(id => chip(id, 'pitch'))
+      p.gk && pickChip(g, p.gk, 'keeper', 'GK'),
+      p.field.map(id => pickChip(g, id, 'pitch'))
     )
   ));
 
   body.append(h('div', { class: 'sec' },
-    h('div', { class: 'sec-head' }, lbl('Starting on the bench')),
+    h('div', { class: 'sec-head' }, lbl('Starting on the bench'),
+      h('div', { class: 'note' }, lineupPick ? 'Now tap who swaps with them' : (bench.length ? 'Tap two names to swap them' : ''))),
     bench.length
-      ? h('div', { class: 'strip-row' }, bench.map(id => chip(id, 'bench')))
+      ? h('div', { class: 'strip-row' }, bench.map(id => pickChip(g, id, 'bench')))
       : h('div', { class: 'note' }, 'Nobody — the whole squad starts.')
   ));
 
@@ -1427,6 +1542,22 @@ function screenLineup() {
   return wrap;
 }
 
+/* A chip you can tap to rearrange a lineup that has not taken the field.
+   First tap picks, second tap swaps. Used before kick-off and at breaks. */
+let lineupPick = null;
+function pickChip(g, id, kind, tag) {
+  return h('button', {
+    class: 'chip tapable ' + kind + (lineupPick === id ? ' picked' : ''),
+    'aria-pressed': lineupPick === id ? 'true' : 'false',
+    onclick: () => {
+      if (!lineupPick) lineupPick = id;
+      else if (lineupPick === id) lineupPick = null;
+      else { pendingSwap(g, lineupPick, id); lineupPick = null; }
+      render();
+    }
+  }, nameOf(id), tag ? h('span', { class: 't' }, tag) : null);
+}
+
 function chip(id, kind, tag) {
   const g = S.game;
   const t = g ? playedNow(g, id) : 0;
@@ -1463,8 +1594,8 @@ function screenMatch() {
 
   /* rail: period, the authoritative clock, the score */
   wrap.append(h('div', { class: 'rail' },
-    h('button', { class: 'rail-btn', onclick: () => open('sheet', { tab: 'minutes' }), 'aria-label': 'Match details' }, '☰'),
-    h('div', { class: 'rail-clock grow' },
+    h('button', { class: 'rail-btn', onclick: () => open('sheet', { tab: 'menu' }), 'aria-label': 'Match menu' }, '☰'),
+    h('button', { class: 'rail-clock grow', onclick: () => open('sheet', { tab: 'clock' }), 'aria-label': 'Match clock, tap to correct it' },
       h('span', { class: 'period-chip' + (g.running ? ' live' : ''), id: 'period-chip' }, periodName(g.period, cfg.periods)),
       h('span', { class: 'rail-time fig' + (g.running ? '' : ' paused'), id: 'rail-time' }, mmss(g.clockMs))
     ),
@@ -1507,9 +1638,7 @@ function screenMatch() {
       class: 'cd fig' + (!g.due && left <= 30000 ? ' warn' : ''), id: 'hero-cd',
       role: 'timer', 'aria-hidden': 'true'
     }, g.due ? '+' + mmss(overdue) : mmss(left)),
-    h('div', { class: 'sub note', id: 'hero-sub' },
-      'Stint ' + (g.stint + 1) + ' of ' + spp + ' · ' + periodLong(g.period, cfg.periods) +
-      (g.running ? '' : ' · paused')),
+    h('div', { class: 'sub note', id: 'hero-sub' }, heroNote(g)),
     h('div', { class: 'clock-nudges' },
       h('button', { class: 'btn', onclick: () => nudgeClock(-10), 'aria-label': 'Move clock back 10 seconds' }, '-10s'),
       h('button', { class: 'btn', onclick: () => nudgeClock(30), 'aria-label': 'Advance clock 30 seconds' }, '+30s'))
@@ -1546,6 +1675,10 @@ function screenMatch() {
     : g.running
       ? h('button', { class: 'btn go big grow', disabled: !canSwap, onclick: applySubs }, 'Swap now')
       : h('button', { class: 'btn go big grow', onclick: startClock }, g.clockMs > 0 ? 'Resume' : 'Start clock');
+
+  const ul = undoLabel(g);
+  if (ul) wrap.append(h('div', { class: 'undo-row' },
+    h('button', { class: 'undo-btn', onclick: undo }, '↶ Undo ' + ul)));
 
   wrap.append(h('div', { class: 'dock' },
     h('button', {
@@ -1595,6 +1728,14 @@ function boardEl(g) {
       h('span', { class: 'nm' }, nameOf(p.gkFrom)), '→', h('span', { class: 'nm' }, nameOf(p.gkTo))
     )
   );
+}
+
+function heroNote(g) {
+  const cfg = S.cfg;
+  let s = 'Stint ' + (g.stint + 1) + ' of ' + stintsPerPeriod(cfg) + ' · ' + periodLong(g.period, cfg.periods);
+  if (!g.running) s += ' · paused';
+  else if ('wakeLock' in navigator && !wake.held()) s += ' · screen may sleep';
+  return s;
 }
 
 function nudgeClock(sec) {
@@ -1647,36 +1788,60 @@ function paintLayer() {
 function veil(inner) {
   return h('div', { class: 'veil', onclick: (e) => { if (e.target.classList.contains('veil')) close(); } }, inner);
 }
-function sheet(title, bodyKids, footKids) {
+function sheet(title, bodyKids, footKids, onBack) {
   return veil(h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
     h('div', { class: 'grabber' }),
-    h('div', { class: 'sheet-head' }, h('h2', null, title),
+    h('div', { class: 'sheet-head' },
+      onBack ? h('button', { class: 'rail-btn', onclick: onBack, 'aria-label': 'Back' }, '‹') : null,
+      h('h2', null, title),
       h('button', { class: 'rail-btn', onclick: close, 'aria-label': 'Close' }, '✕')),
     h('div', { class: 'sheet-body' }, bodyKids),
     footKids ? h('div', { class: 'sheet-foot' }, footKids) : null
   ));
 }
 
-/* --- match sheet: minutes / goals / squad / clock --- */
+/* --- match sheet: a menu of things you might need to do, each on its
+   own page. Verbs, not tabs — mid-match nobody wants to hunt. --- */
+const MATCH_PAGES = {
+  clock:    ['Fix the clock',            'Set it exactly, or jump to a swap'],
+  goals:    ['Goals',                    'Record, review, or delete one'],
+  squad:    ['Swap two players now',     'Change who is on the pitch'],
+  roster:   ['Late arrival or gone home','Add or remove someone from today'],
+  minutes:  ['Minutes so far',           'Who has played what'],
+  rotation: ['Rotation plan',            'The swaps still to come'],
+  end:      ['End the period or match',  'Finish early, or abandon'],
+};
 function sheetMatch(tab) {
   const g = S.game;
-  const tabs = [['minutes', 'Minutes'], ['rotation', 'Rotation'], ['goals', 'Goals'], ['squad', 'Squad'], ['clock', 'Clock']];
-  const seg = h('div', { class: 'segs', style: { marginBottom: '14px' } },
-    tabs.map(([k, t]) => h('button', { class: tab === k ? 'on' : '', onclick: () => open('sheet', { tab: k }) }, t)));
+  const toMenu = () => open('sheet', { tab: 'menu' });
+  if (!tab || tab === 'menu' || !MATCH_PAGES[tab]) {
+    const ul = undoLabel(g);
+    return sheet('Match', [
+      h('div', { class: 'menu' },
+        Object.entries(MATCH_PAGES).map(([k, [t, s]]) => h('button', { class: 'linkrow', onclick: () => open('sheet', { tab: k }) },
+          h('div', { class: 'cap' }, h('div', { class: 't' }, t), h('div', { class: 's' }, s)),
+          h('span', { class: 'chev' }, '›'))),
+        h('button', { class: 'linkrow', onclick: () => open('setup', { tab: 'app' }) },
+          h('div', { class: 'cap' }, h('div', { class: 't' }, 'Setup'), h('div', { class: 's' }, 'Sound, screen, team')),
+          h('span', { class: 'chev' }, '›')))
+    ],
+      h('div', { class: 'row' },
+        h('button', { class: 'btn quiet grow', disabled: !ul, onclick: () => { close(); undo(); } }, ul ? 'Undo ' + ul : 'Nothing to undo'),
+        h('button', { class: 'btn grow', onclick: close }, 'Close')));
+  }
 
   let panel;
   if (tab === 'minutes') panel = panelMinutes(g);
   else if (tab === 'rotation') panel = rotationPreview(g);
   else if (tab === 'goals') panel = panelGoals(g);
   else if (tab === 'squad') panel = panelSquad(g);
+  else if (tab === 'roster') panel = panelRoster(g);
+  else if (tab === 'end') panel = panelEnd(g);
   else panel = panelClock(g);
 
-  return sheet('Match', [seg, panel],
-    h('div', { class: 'row' },
-      h('button', { class: 'btn quiet grow', disabled: !g.hist.length, onclick: () => { close(); undo(); } }, 'Undo last'),
-      h('button', { class: 'btn quiet grow', onclick: () => open('setup', { tab: 'app' }) }, 'Setup'),
-      h('button', { class: 'btn grow', onclick: close }, 'Close')
-    ));
+  return sheet(MATCH_PAGES[tab][0], [panel],
+    h('button', { class: 'btn grow', style: { width: '100%' }, onclick: close }, 'Done'),
+    toMenu);
 }
 
 function panelMinutes(g) {
@@ -1762,40 +1927,90 @@ function panelSquad(g) {
     h('div', { class: 'sec' }, lbl('Bench'),
       bench.length
         ? h('div', { class: 'strip-row', style: { marginTop: '8px' } }, bench.map(id => tapChip(id, 'bench')))
-        : h('div', { class: 'empty' }, 'Nobody on the bench.')),
-    h('hr', { class: 'hr' }),
-    h('div', null, lbl('Someone arrived late or had to leave'),
-      h('div', { class: 'tiles', style: { marginTop: '8px' } },
-        S.roster.map(p => {
-          const out = g.out.includes(p.id);
-          const inSquad = g.squad.includes(p.id) && !out;
-          return h('button', {
-            class: 'tile' + (inSquad ? ' in' : ''),
-            onclick: () => { setAvailable(p.id, !inSquad); paintLayer(); }
-          },
-            h('div', { class: 'who' }, p.name),
-            h('div', { class: 'meta' }, inSquad ? 'Playing' : 'Out'));
-        })))
+        : h('div', { class: 'empty' }, 'Nobody on the bench.'))
   );
 }
 
+function panelRoster(g) {
+  return h('div', null,
+    h('div', { class: 'note' }, 'Tap a name to mark them here or gone. Someone who leaves comes off the pitch straight away; the plan fixes itself around it.'),
+    h('div', { class: 'tiles', style: { marginTop: '10px' } },
+      S.roster.map(p => {
+        const out = g.out.includes(p.id);
+        const inSquad = g.squad.includes(p.id) && !out;
+        return h('button', {
+          class: 'tile' + (inSquad ? ' in' : ''),
+          onclick: () => { setAvailable(p.id, !inSquad); paintLayer(); }
+        },
+          h('div', { class: 'who' }, p.name),
+          h('div', { class: 'meta' }, inSquad ? 'Playing' : 'Out'));
+      })),
+    h('button', { class: 'linkrow', style: { marginTop: '14px' }, onclick: () => open('setup', { tab: 'team' }) },
+      h('div', { class: 'cap' }, h('div', { class: 't' }, 'Someone new'), h('div', { class: 's' }, 'Add a name to the team')),
+      h('span', { class: 'chev' }, '›'))
+  );
+}
+
+/* Set the clock exactly. The coach usually knows one of three things:
+   roughly how far off it is, which swap they are up to, or what their
+   watch said at kick-off. Each gets a control. */
 function panelClock(g) {
-  const nudge = (sec) => { syncClock(); setClock(g.clockMs + sec * 1000); paintLayer(); };
+  const cfg = S.cfg, total = periodMs(cfg), spp = stintsPerPeriod(cfg);
+  const set = (ms) => { setClock(ms); paintLayer(); };
+  const nudge = (sec) => { syncClock(); set(g.clockMs + sec * 1000); };
+  const big = h('div', { class: 'fig', id: 'clockset-time', style: { fontSize: '52px', lineHeight: 1, marginTop: '4px' } }, mmss(g.clockMs));
+
+  const slider = h('input', {
+    class: 'clock-range', type: 'range', min: 0, max: total, step: 1000, value: g.clockMs,
+    'aria-label': 'Match clock',
+    oninput: (e) => { big.textContent = mmss(Number(e.target.value)); },
+    onchange: (e) => set(Number(e.target.value)),
+  });
+  const ticks = h('div', { class: 'prog-seg clock-ticks' },
+    Array.from({ length: spp - 1 }, (_, k) => h('div', { class: 'tick', style: { left: ((k + 1) / spp) * 100 + '%' } })));
+
+  // wall clock: "we kicked off at 10:32"
+  const kickoff = new Date(Date.now() - g.clockMs);
+  const hhmm = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  const timeIn = h('input', {
+    class: 'input', type: 'time', value: hhmm(kickoff), 'aria-label': 'Time this period kicked off',
+    onchange: (e) => {
+      const m = /^(\d{1,2}):(\d{2})/.exec(e.target.value); if (!m) return;
+      const d = new Date(); d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+      let ms = Date.now() - d.getTime();
+      if (ms < 0) ms += 86400000;
+      set(ms);
+    }
+  });
+
   return h('div', null,
     h('div', { class: 'card', style: { textAlign: 'center' } },
-      lbl(periodLong(g.period, S.cfg.periods)),
-      h('div', { class: 'fig', style: { fontSize: '46px', lineHeight: 1, marginTop: '4px' } }, mmss(g.clockMs)),
-      h('div', { class: 'note', style: { marginTop: '4px' } }, 'of ' + S.cfg.periodMin + ':00')
+      lbl(periodLong(g.period, cfg.periods) + (g.running ? '' : ' · paused')),
+      big,
+      h('div', { class: 'note', style: { marginTop: '4px' } }, 'of ' + cfg.periodMin + ':00'),
+      h('div', { style: { marginTop: '12px' } }, slider, ticks)
     ),
     h('div', { class: 'row', style: { marginTop: '12px' } },
-      h('button', { class: 'btn grow', onclick: () => nudge(-30) }, '−30s'),
+      h('button', { class: 'btn grow', onclick: () => nudge(-60) }, '−1m'),
       h('button', { class: 'btn grow', onclick: () => nudge(-10) }, '−10s'),
       h('button', { class: 'btn grow', onclick: () => nudge(10) }, '+10s'),
-      h('button', { class: 'btn grow', onclick: () => nudge(30) }, '+30s')
+      h('button', { class: 'btn grow', onclick: () => nudge(60) }, '+1m')
     ),
-    h('div', { class: 'note', style: { marginTop: '10px' } },
-      'Adjusting the clock keeps everyone’s minutes as they were — it only moves the swap timer.'),
-    h('hr', { class: 'hr' }),
+    h('div', { class: 'sec' }, lbl('Jump to a swap'),
+      h('div', { class: 'strip-row', style: { marginTop: '8px' } },
+        Array.from({ length: spp }, (_, k) => h('button', {
+          class: 'chip tapable ' + (k === g.stint ? 'pitch' : 'bench'), onclick: () => set(boundaryMs(cfg, k - 1))
+        }, k === 0 ? 'Start' : 'Swap ' + k, h('span', { class: 't' }, mmss(k === 0 ? 0 : boundaryMs(cfg, k - 1))))))),
+    h('div', { class: 'sec' }, lbl('Or: what time did it kick off?'),
+      h('div', { class: 'row', style: { marginTop: '8px', alignItems: 'center' } }, timeIn,
+        h('div', { class: 'note', style: { flex: 1 } }, 'By your watch. The clock is worked out from now.'))),
+    h('div', { class: 'note', style: { marginTop: '14px' } },
+      'Moving the clock forward credits that time to whoever is on the pitch now, as if it had really run. Moving it back takes it off them.')
+  );
+}
+
+function panelEnd(g) {
+  return h('div', null,
     h('button', { class: 'btn tall', style: { width: '100%' }, onclick: () => { close(); raiseDue(true); } },
       'End the ' + periodLong(g.period, S.cfg.periods) + ' now'),
     h('button', { class: 'btn danger tall', style: { width: '100%', marginTop: '8px' }, onclick: () => { close(); endMatch(); } },
@@ -2018,6 +2233,8 @@ function setupApp() {
     h('div', { class: 'note', style: { margin: '9px 0 12px' } },
       'A warning sounds 30 seconds before each swap, again when it is due, and at every period break.'),
     switchRow('Vibrate', 'In case the phone is in a pocket.', 'haptics'),
+    switchRow('Try to sound with the screen off',
+      'Works on some phones, not others. Keeping the screen on is the only sure way.', 'keepAlive', () => keepAlive.sync()),
     h('hr', { class: 'hr' }),
     lbl('Screen'),
     h('div', { class: 'segs', style: { marginTop: '8px' } },
@@ -2033,31 +2250,44 @@ function curtainBreak(g) {
   const cfg = S.cfg, sc = score(g);
   const p = g.pending;
   const benchNext = p ? g.squad.filter(id => !g.out.includes(id) && !p.field.includes(id) && id !== p.gk) : [];
-  return h('div', { class: 'curtain' },
-    h('div', { style: { flex: '0 0 auto' } },
-      lbl(periodLong(g.period, cfg.periods) + ' over'),
-      h('div', { class: 'big-label', style: { marginTop: '4px' } }, breakName(g.period, cfg.periods)),
-      h('div', { class: 'score-line', style: { marginTop: '10px' } },
-        h('span', { style: { color: 'var(--on)' } }, sc.us), ' – ', sc.them)
+  const next = periodLong(g.period + 1, cfg.periods);
+  const since = Date.now() - (g.breakAt || Date.now());
+  return h('div', { class: 'curtain' + (since >= BREAK_NAG_MS ? ' overlong' : ''), id: 'curtain-break' },
+    h('div', { style: { flex: '0 0 auto', display: 'flex', alignItems: 'flex-start', gap: '12px' } },
+      h('div', { style: { flex: 1 } },
+        lbl(periodLong(g.period, cfg.periods) + ' over'),
+        h('div', { class: 'big-label', style: { marginTop: '4px' } }, breakName(g.period, cfg.periods)),
+        h('div', { class: 'score-line', style: { marginTop: '10px' } },
+          h('span', { style: { color: 'var(--on)' } }, sc.us), ' – ', sc.them)),
+      h('div', { class: 'break-timer' },
+        lbl('Break so far'),
+        h('div', { class: 'fig', id: 'break-elapsed' }, mmss(since)),
+        h('div', { class: 'note break-warn' }, 'Has the ' + next + ' started?'))
     ),
     h('div', { class: 'scroll', style: { padding: '18px 0 0', flex: 1 } },
       p ? h('div', null,
-        lbl('Starting the ' + periodLong(g.period + 1, cfg.periods)),
-        h('div', { class: 'strip-row', style: { marginTop: '8px' } },
-          p.gk ? chip(p.gk, 'keeper', 'GK') : null,
-          p.field.map(id => chip(id, 'pitch'))),
+        h('div', { class: 'sec-head' }, lbl('Starting the ' + next),
+          h('div', { class: 'note' }, lineupPick ? 'Now tap who swaps with them' : 'Tap two names to swap')),
+        h('div', { class: 'strip-row' },
+          p.gk ? pickChip(g, p.gk, 'keeper', 'GK') : null,
+          p.field.map(id => pickChip(g, id, 'pitch'))),
         benchNext.length ? h('div', { style: { marginTop: '14px' } },
           lbl('Starting on the bench'),
           h('div', { class: 'strip-row', style: { marginTop: '8px' } },
-            benchNext.map(id => chip(id, 'bench')))
+            benchNext.map(id => pickChip(g, id, 'bench')))
         ) : null
       ) : null,
       h('div', { class: 'sec' }, lbl('Minutes so far'),
         h('div', { style: { marginTop: '8px' } }, panelMinutes(g)))
     ),
-    h('div', { class: 'row', style: { paddingTop: '10px' } },
-      h('button', { class: 'btn square', onclick: () => open('sheet', { tab: 'squad' }), 'aria-label': 'Change the squad' }, '☰'),
-      h('button', { class: 'btn go big grow', onclick: startNextPeriod }, 'Start the ' + periodLong(g.period + 1, cfg.periods))
+    h('div', { style: { paddingTop: '10px' } },
+      h('div', { class: 'row' },
+        h('button', { class: 'btn square', onclick: () => open('sheet', { tab: 'menu' }), 'aria-label': 'Match menu' }, '☰'),
+        h('button', { class: 'btn go big grow break-go', onclick: startNextPeriod }, 'Start the ' + next)),
+      h('button', {
+        class: 'btn quiet', style: { width: '100%', marginTop: '6px' },
+        onclick: () => { startNextPeriod(); open('sheet', { tab: 'clock' }); }
+      }, 'Already kicked off — set the clock')
     )
   );
 }
@@ -2143,6 +2373,28 @@ function tick() {
   if (g.state === 'live' && g.clockMs >= periodMs(cfg) - 1) { raiseDue(true); return; }
   if (g.state === 'live' && !g.due && g.clockMs >= bMs - 1) { raiseDue(false); return; }
 
+  // A missed swap keeps shouting once a minute until it is dealt with.
+  if (g.state === 'live' && g.due && g.running && Date.now() - (g.nagAt || 0) >= 60000) {
+    g.nagAt = Date.now();
+    horn.subDue(); buzz([180, 90, 180]);
+  }
+
+  // A break that has run long is most likely a period that started
+  // without the clock. Show how long, and start nagging after a while.
+  if (g.state === 'break') {
+    const since = Date.now() - (g.breakAt || Date.now());
+    const el = document.getElementById('break-elapsed');
+    if (el) el.textContent = mmss(since);
+    const long = since >= BREAK_NAG_MS;
+    const cur = document.getElementById('curtain-break');
+    if (cur) cur.classList.toggle('overlong', long);
+    if (long && Date.now() - (g.nagAt || 0) >= 60000) {
+      g.nagAt = Date.now();
+      horn.subDue(); buzz([180, 90, 180]);
+      save();
+    }
+  }
+
   // keep the saved clock fresh so a reload can pick up where it left off
   if (g.running && Date.now() - lastHeartbeat > 5000) { lastHeartbeat = Date.now(); save(true); }
 
@@ -2161,10 +2413,7 @@ function tick() {
     cd.classList.toggle('warn', !g.due && left <= 30000);
   }
   const sub = document.getElementById('hero-sub');
-  if (sub && !g.due) {
-    sub.textContent = 'Stint ' + (g.stint + 1) + ' of ' + spp + ' · ' + periodLong(g.period, cfg.periods) +
-      (g.running ? '' : ' · paused');
-  }
+  if (sub) sub.textContent = heroNote(g);
   const bar = document.getElementById('prog-live');
   if (bar) bar.style.width = (g.clockMs / periodMs(cfg)) * 100 + '%';
 }

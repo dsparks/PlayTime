@@ -44,6 +44,11 @@ about to be pulled straight off again) and it self-corrects: a late
 arrival, an early departure, a manual swap, an injury — the next swap
 simply looks at who is behind and fixes it. Nothing needs regenerating.
 
+Time in goal counts the same as time outfield. When the minutes will not
+divide evenly and somebody has to get an extra stint, it goes to whoever
+has spent longest in goal, so the keepers land on the higher share rather
+than the lower one.
+
 `test/logic.test.mjs` proves the properties that matter — even squads come
 out dead level, awkward ones stay within a single stint of each other, and
 nobody is ever left on ahead of a player with fewer minutes.
@@ -56,9 +61,11 @@ There are two sheets, and that is all.
   everything that is not today's match: **Team** (the roster, and who is
   allowed in goal), **Match** (halves or quarters, lengths, how many on the
   field, keepers), **App** (buzzer, vibration, daylight mode).
-- **Match** (the ☰ during a game) holds everything about the game in front
-  of you: **Minutes**, **Goals**, **Squad** (manual swaps, who went home),
-  **Clock** (nudge the timer, end the period, end the match).
+- **Match** (the ☰ during a game) is a short menu of things you might need
+  to do, each on its own page: **Fix the clock**, **Goals**, **Swap two
+  players now**, **Late arrival or gone home**, **Minutes so far**,
+  **Rotation plan**, **End the period or match**. Tapping the clock in the
+  top bar goes straight to *Fix the clock*.
 
 The rule is that nothing appears in both. Match format is locked while a
 game is running, so the plan cannot shift under your feet.
@@ -78,8 +85,29 @@ game is running, so the plan cannot shift under your feet.
   out of sight.
 - **The clock stops only at period breaks.** Substitution alerts never stop
   play; tap *Subs made* when the change has actually happened.
-- **Undo** is on the toast after every swap and goal, in the match sheet,
-  and on Ctrl/Cmd-Z.
+- **Undo** sits just above the dock whenever there is something to undo,
+  and says what it will undo (*Undo goal*, *Undo subs*, *Undo clock
+  change*). It is also on the toast, in the match menu, and on Ctrl/Cmd-Z.
+- **Fixing the clock is exact, not approximate.** *Fix the clock* has a
+  slider with a tick at every swap, chips to jump to a swap, ±10s and ±1m,
+  and a "what time did it kick off?" field that works the clock out from
+  your watch. The -10s and +30s buttons stay on the match screen. Moving
+  the clock forward credits that time to whoever is on the pitch, because
+  the usual reason is a period that started without the clock, and those
+  children really did play. Moving it back takes the time off them again.
+- **A missed swap keeps shouting** once a minute until you tap *Subs made*.
+  A break that runs past three minutes starts a visible timer pulsing and
+  nags too, because it is almost always a period that started without the
+  clock. *Already kicked off — set the clock* on the break screen starts
+  the period and opens the clock fixer in one go.
+- **The lineup is yours before kick-off and at breaks.** Tap a starter and
+  a bench player to swap them, or the keeper and anyone to change who is
+  in goal. During play, changes go through the menu only.
+- **Sound with the screen off is not something a web page can promise.**
+  Keep the screen on (the app holds a wake lock while the clock runs, and
+  says *screen may sleep* if it cannot). Whatever went off while the phone
+  was dark sounds the moment you look again. Setup → App has a best-effort
+  switch that works on some phones.
 - The screen is kept awake while the clock runs, and a reload mid-match
   picks the clock back up where it was.
 

@@ -231,6 +231,24 @@ test('the gloves rotate through everyone eligible', () => {
   }
 });
 
+test('when minutes will not divide, the extra stint goes to whoever kept goal', () => {
+  // 7 players, 4 on, 10 stints of 4 min: 40 player-stints over 7 players
+  // leaves five children on 6 stints and two on 5. Five keeper blocks means
+  // five different keepers — they should be the five on the higher share.
+  const cfg = cfgOf({ useGk: true, onField: 4, gkEvery: 2 });
+  // only the last five may keep goal, so roster order alone would hand the
+  // extra stints to the wrong children
+  const roster = team(7).map((p, i) => Object.assign(p, { gk: i >= 2 }));
+  const { proj, totals } = playOut(roster, cfg);
+  const kept = new Set(proj.stints.map(s => s.gk));
+  const sorted = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+  const hi = sorted[0][1];
+  const onHigh = new Set(sorted.filter(([, ms]) => ms === hi).map(([id]) => id));
+  assert(onHigh.size < roster.length && onHigh.size > 0, 'this squad size should leave a remainder, got ' + sorted.map(x => x[1] / MIN).join(','));
+  for (const id of kept) assert(onHigh.has(id), id + ' kept goal but did not get the higher share');
+  for (const id of onHigh) assert(kept.has(id), id + ' got the higher share without keeping goal');
+});
+
 test('a keeper stays in goal for the whole block', () => {
   const cfg = cfgOf({ useGk: true, onField: 5, gkEvery: 2 });
   const { proj } = playOut(team(8, 4), cfg);

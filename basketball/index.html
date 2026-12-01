@@ -3,13 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1">
-<meta name="theme-color" content="#12100d" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1f33" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfaf6" media="(prefers-color-scheme: light)">
 <meta name="description" content="Fair substitution rotations, position handling and season scoring for youth basketball coaches.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>PlayTime Hoops</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312100d'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffa03d' stroke-width='2.4'/%3E%3Cpath d='M16 7v18M7.4 16h17.2M9.8 9.8c3.6 3.6 3.6 8.8 0 12.4M22.2 9.8c-3.6 3.6-3.6 8.8 0 12.4' fill='none' stroke='%23ffa03d' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1f33'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffb27a' stroke-width='2.4'/%3E%3Cpath d='M16 7v18M7.4 16h17.2M9.8 9.8c3.6 3.6 3.6 8.8 0 12.4M22.2 9.8c-3.6 3.6-3.6 8.8 0 12.4' fill='none' stroke='%23ffb27a' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Hoops">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
@@ -271,7 +274,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .board { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .board.solo { grid-template-columns: 1fr; }
 .col {
-  border: 2px solid var(--line); border-radius: var(--r-lg);
+  border: var(--tile-bw) solid var(--line); border-radius: var(--r-lg);
   padding: 10px; min-height: 118px;
   display: flex; flex-direction: column; gap: 8px;
   background: var(--raised);
@@ -311,7 +314,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .strip-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
   display: inline-flex; align-items: baseline; gap: 6px;
-  padding: 6px 10px; border-radius: var(--r-md);
+  padding: 6px 10px; border-radius: var(--r-chip);
   background: var(--sunk); border: 1px solid transparent;
   font-size: 15px; font-weight: 700;
   font-variation-settings: 'wdth' 94, 'wght' 720;
@@ -337,13 +340,13 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
   border-top: 1px solid var(--line); background: var(--ground);
 }
 .btn {
-  border-radius: var(--r-md); min-height: var(--tap);
+  border-radius: var(--r-btn); min-height: var(--tap);
   padding: 0 16px;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   font-size: 15px; font-weight: 750;
   font-variation-settings: 'wdth' 106, 'wght' 750;
   letter-spacing: .04em; text-transform: uppercase;
-  background: var(--raised); border: 1.5px solid var(--line);
+  background: var(--raised); border: var(--bw) solid var(--line);
   transition: transform .09s ease, background .12s ease;
 }
 .btn:active { transform: scale(.975); }
@@ -372,7 +375,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
 .tile {
   min-height: 62px; border-radius: var(--r-md);
-  border: 2px solid var(--line); background: var(--raised);
+  border: var(--tile-bw) solid var(--line); background: var(--raised);
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
   padding: 8px 10px; gap: 2px; text-align: left;
   color: var(--ink-3); transition: transform .09s ease;
@@ -482,6 +485,8 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 @media (prefers-reduced-motion: reduce) {
   .veil, .sheet { animation: none; }
 }
+/* a repaint of something already on screen is not an entrance */
+.veil.quiet, .sheet.quiet, .curtain.quiet { animation: none; }
 .sheet-head { display: flex; align-items: center; gap: 10px; padding: 14px var(--pad) 10px; }
 .sheet-head h2 { margin: 0; font-size: 18px; font-weight: 800; font-variation-settings: 'wdth' 108, 'wght' 800; letter-spacing: -.01em; flex: 1; }
 .sheet-body { overflow-y: auto; padding: 0 var(--pad) 14px; }
@@ -501,7 +506,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 /* ---- inputs ---- */
 .input {
   width: 100%; min-height: var(--tap); padding: 12px 14px;
-  background: var(--sunk); border: 1.5px solid var(--line);
+  background: var(--sunk); border: var(--bw) solid var(--line);
   border-radius: var(--r-md); color: var(--ink);
   font-family: var(--sans); font-size: 16px; font-weight: 650;
 }
@@ -753,6 +758,293 @@ textarea.input { min-height: 78px; resize: vertical; line-height: 1.45; font-wei
 @media (orientation: landscape) and (max-height: 520px) {
   .shots { max-width: 420px; }
 }
+
+/* ---- the score button: the most-pressed control in the app ---- */
+.dock.stack { flex-direction: column; gap: 8px; }
+.dock.stack > .row { width: 100%; }
+.btn.score {
+  background: var(--role-fill); color: var(--role-ink); border-color: var(--role-fill);
+  gap: 10px;
+}
+.btn.score .ball { font-size: 21px; line-height: 1; }
+.btn.score .tally {
+  margin-left: auto; font-size: 20px; letter-spacing: 0;
+  display: inline-flex; align-items: baseline; gap: 3px;
+}
+.btn.score .tally .sep { opacity: .55; font-weight: 500; }
+/* on a short landscape screen the dock goes back to one row */
+@media (orientation: landscape) and (max-height: 520px) {
+  .dock.stack { flex-direction: row; }
+  .dock.stack > .row { flex: 1; width: auto; }
+  .btn.score { width: auto !important; flex: 0 0 auto; min-width: 150px; }
+}
+
+
+/* ---- rotation chart: the shape of the game, not a list of it ----
+   One row per player, a bar for every stretch they are on the court.
+   Contiguous shifts merge into one bar, so what you read is how long
+   somebody is actually out there, not how many shifts it took. */
+.gantt { display: flex; flex-direction: column; gap: 3px; }
+.gantt-row { display: grid; grid-template-columns: minmax(58px, 86px) 1fr; gap: 8px; align-items: center; }
+.gantt-name {
+  font-size: 12.5px; line-height: 1.2;
+  font-weight: 720; font-variation-settings: 'wdth' 86, 'wght' 720;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
+}
+.gantt-name .t {
+  font-size: 10.5px; color: var(--ink-3); margin-left: 4px;
+  font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 104, 'wght' 650;
+}
+.gantt-row.out .gantt-name { color: var(--ink-3); }
+
+.gantt-track {
+  position: relative; height: 18px; border-radius: 3px;
+  background: var(--sunk); overflow: hidden;
+}
+/* shift boundaries, drawn under the bars */
+.gantt-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.gantt-bar {
+  position: absolute; top: 0; bottom: 0; border-radius: 3px;
+  background: var(--on-fill);
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.gantt-bar.role { background: var(--role-fill); }
+.gantt-bar .tag {
+  font-size: 9px; font-weight: 800; letter-spacing: .08em;
+  font-variation-settings: 'wdth' 118, 'wght' 800;
+  color: var(--role-ink); padding: 0 2px;
+}
+/* a period boundary cuts straight through everything */
+.gantt-period { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ground); }
+/* where the clock actually is */
+.gantt-now { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--alert-fill); }
+
+.gantt-head .gantt-track { background: transparent; height: 15px; overflow: visible; }
+.gantt-cell {
+  position: absolute; top: 0; bottom: 0;
+  display: grid; place-items: center;
+  font-size: 9.5px; font-weight: 700; letter-spacing: .06em;
+  font-variation-settings: 'wdth' 116, 'wght' 700;
+  color: var(--ink-3); font-variant-numeric: tabular-nums;
+}
+.gantt-head .gantt-cell.period {
+  background: var(--sunk); border-radius: 3px; color: var(--ink-2);
+  margin: 0 1px; text-transform: uppercase;
+}
+.gantt-foot { margin-top: 2px; }
+
+/* a narrow phone with a long game: let the chart scroll rather than the page */
+.gantt-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.gantt-scroll .gantt { min-width: 268px; }
+
+/* ============================================================
+   SKINS
+   Three alternatives to Hardwood, each committing to a different
+   idea of what this object is. Every one carries a full daylight
+   palette as well as a night one, because high contrast in a
+   bright gym is a function, not a preference.
+
+   Shape is carried by tokens — radii, border weight — so the
+   components below never need to know which skin is on.
+   ============================================================ */
+
+:root {
+  --r-btn:  var(--r-md);
+  --r-chip: var(--r-md);
+  --bw: 1.5px;        /* button and input borders */
+  --tile-bw: 2px;     /* the heavier outline on tiles and the board */
+  --glow: none;
+}
+
+/* ---------- 1. SCOREBOARD · the big board at the end of the gym ----------
+   Pure black, LED amber and green, nothing rounded anywhere. Figures
+   carry a little bloom at night, the way real LEDs do. */
+:root[data-skin="scoreboard"] {
+  --ground:#ffffff; --raised:#f2f4f8; --sunk:#e6eaf1;
+  --line:#c6cedb; --line-hard:#8f9bae;
+  --ink:#070a10; --ink-2:#3a4454; --ink-3:#667184;
+  --on:#00662f; --on-fill:#008a41; --on-ink:#ffffff; --on-soft:#d6f4e3;
+  --off:#7a4800; --off-fill:#a86200; --off-ink:#ffffff; --off-soft:#ffeccd;
+  --role:#00506e; --role-fill:#006d94; --role-ink:#ffffff; --role-soft:#d4eefb;
+  --alert:#9b0020; --alert-fill:#c8102e; --alert-ink:#ffffff; --alert-soft:#ffe0e6;
+  --r-sm:0; --r-md:0; --r-lg:0; --r-btn:0; --r-chip:0; --bw:1px; --tile-bw:1px;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="scoreboard"]:not([data-theme="day"]) {
+    --ground:#05060a; --raised:#0c1018; --sunk:#090c12;
+    --line:#1c2433; --line-hard:#39465c;
+    --ink:#e8f0ff; --ink-2:#93a3bd; --ink-3:#5e6e88;
+    --on:#27e07a; --on-fill:#27e07a; --on-ink:#03130a; --on-soft:rgba(39,224,122,.15);
+    --off:#ffb01f; --off-fill:#ffb01f; --off-ink:#1b1200; --off-soft:rgba(255,176,31,.15);
+    --role:#43c9ff; --role-fill:#43c9ff; --role-ink:#02121c; --role-soft:rgba(67,201,255,.16);
+    --alert:#ff3355; --alert-fill:#ff3355; --alert-ink:#1e0007; --alert-soft:rgba(255,51,85,.18);
+    --glow: 0 0 22px;
+  }
+}
+:root[data-skin="scoreboard"][data-theme="night"] {
+  --ground:#05060a; --raised:#0c1018; --sunk:#090c12;
+  --line:#1c2433; --line-hard:#39465c;
+  --ink:#e8f0ff; --ink-2:#93a3bd; --ink-3:#5e6e88;
+  --on:#27e07a; --on-fill:#27e07a; --on-ink:#03130a; --on-soft:rgba(39,224,122,.15);
+  --off:#ffb01f; --off-fill:#ffb01f; --off-ink:#1b1200; --off-soft:rgba(255,176,31,.15);
+  --role:#43c9ff; --role-fill:#43c9ff; --role-ink:#02121c; --role-soft:rgba(67,201,255,.16);
+  --alert:#ff3355; --alert-fill:#ff3355; --alert-ink:#1e0007; --alert-soft:rgba(255,51,85,.18);
+  --glow: 0 0 22px;
+}
+:root[data-skin="scoreboard"][data-theme="day"] {
+  --ground:#ffffff; --raised:#f2f4f8; --sunk:#e6eaf1;
+  --line:#c6cedb; --line-hard:#8f9bae;
+  --ink:#070a10; --ink-2:#3a4454; --ink-3:#667184;
+  --on:#00662f; --on-fill:#008a41; --on-ink:#ffffff; --on-soft:#d6f4e3;
+  --off:#7a4800; --off-fill:#a86200; --off-ink:#ffffff; --off-soft:#ffeccd;
+  --role:#00506e; --role-fill:#006d94; --role-ink:#ffffff; --role-soft:#d4eefb;
+  --alert:#9b0020; --alert-fill:#c8102e; --alert-ink:#ffffff; --alert-soft:#ffe0e6;
+  --glow: none;
+}
+[data-skin="scoreboard"] .fig { font-variation-settings: 'wdth' 120, 'wght' 800; letter-spacing: .01em; }
+[data-skin="scoreboard"] .lbl { letter-spacing: .2em; }
+[data-skin="scoreboard"] .hero .cd,
+[data-skin="scoreboard"] .score-line,
+[data-skin="scoreboard"] .rail-time { text-shadow: var(--glow) currentColor; }
+[data-skin="scoreboard"] .btn { letter-spacing: .1em; }
+[data-skin="scoreboard"] .wordmark i { border-radius: 50%; }
+[data-skin="scoreboard"] .prog-seg { border-radius: 0; }
+[data-skin="scoreboard"] .rail { border-bottom-width: 2px; }
+
+/* ---------- 2. BLUEPRINT · the coach's playbook ----------
+   Ink on paper by day, cyanotype by night. Thin strokes, dashed
+   rules, round player markers, a lot of air. */
+:root[data-skin="blueprint"] {
+  --ground:#fbfaf6; --raised:#ffffff; --sunk:#f0efe8;
+  --line:#d8d5c8; --line-hard:#9a9683;
+  --ink:#13223a; --ink-2:#44546e; --ink-3:#7c8799;
+  --on:#0b5f8a; --on-fill:#0d6e9e; --on-ink:#ffffff; --on-soft:#dbeefa;
+  --off:#9a3412; --off-fill:#c2410c; --off-ink:#ffffff; --off-soft:#ffe8dc;
+  --role:#1a7f5a; --role-fill:#1f9c6e; --role-ink:#ffffff; --role-soft:#d8f3e7;
+  --alert:#9f1239; --alert-fill:#be123c; --alert-ink:#ffffff; --alert-soft:#ffe0e8;
+  --r-sm:3px; --r-md:5px; --r-lg:9px; --r-btn:5px; --r-chip:999px;
+  --bw:1.5px; --tile-bw:1.5px;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="blueprint"]:not([data-theme="day"]) {
+    --ground:#0b1f33; --raised:#102a45; --sunk:#0d2439;
+    --line:#1f4668; --line-hard:#3d7097;
+    --ink:#e6f2fb; --ink-2:#9dbdd6; --ink-3:#6d92af;
+    --on:#5fd3a8; --on-fill:#5fd3a8; --on-ink:#042019; --on-soft:rgba(95,211,168,.16);
+    --off:#ffb27a; --off-fill:#ffb27a; --off-ink:#2b1100; --off-soft:rgba(255,178,122,.16);
+    --role:#8fb8ff; --role-fill:#8fb8ff; --role-ink:#071a3a; --role-soft:rgba(143,184,255,.18);
+    --alert:#ff7a93; --alert-fill:#ff7a93; --alert-ink:#2b0010; --alert-soft:rgba(255,122,147,.18);
+  }
+}
+:root[data-skin="blueprint"][data-theme="night"] {
+  --ground:#0b1f33; --raised:#102a45; --sunk:#0d2439;
+  --line:#1f4668; --line-hard:#3d7097;
+  --ink:#e6f2fb; --ink-2:#9dbdd6; --ink-3:#6d92af;
+  --on:#5fd3a8; --on-fill:#5fd3a8; --on-ink:#042019; --on-soft:rgba(95,211,168,.16);
+  --off:#ffb27a; --off-fill:#ffb27a; --off-ink:#2b1100; --off-soft:rgba(255,178,122,.16);
+  --role:#8fb8ff; --role-fill:#8fb8ff; --role-ink:#071a3a; --role-soft:rgba(143,184,255,.18);
+  --alert:#ff7a93; --alert-fill:#ff7a93; --alert-ink:#2b0010; --alert-soft:rgba(255,122,147,.18);
+}
+:root[data-skin="blueprint"][data-theme="day"] {
+  --ground:#fbfaf6; --raised:#ffffff; --sunk:#f0efe8;
+  --line:#d8d5c8; --line-hard:#9a9683;
+  --ink:#13223a; --ink-2:#44546e; --ink-3:#7c8799;
+  --on:#0b5f8a; --on-fill:#0d6e9e; --on-ink:#ffffff; --on-soft:#dbeefa;
+  --off:#9a3412; --off-fill:#c2410c; --off-ink:#ffffff; --off-soft:#ffe8dc;
+  --role:#1a7f5a; --role-fill:#1f9c6e; --role-ink:#ffffff; --role-soft:#d8f3e7;
+  --alert:#9f1239; --alert-fill:#be123c; --alert-ink:#ffffff; --alert-soft:#ffe0e8;
+}
+[data-skin="blueprint"] .lbl { letter-spacing: .24em; font-variation-settings: 'wdth' 112, 'wght' 600; }
+[data-skin="blueprint"] .hr { height: 0; background: none; border-top: 1px dashed var(--line-hard); }
+[data-skin="blueprint"] .card,
+[data-skin="blueprint"] .linkrow { border-style: dashed; }
+[data-skin="blueprint"] .col { border-style: dashed; }
+[data-skin="blueprint"] .due-state .col { border-style: solid; }
+[data-skin="blueprint"] .gantt-tick { background: none; border-left: 1px dashed var(--line-hard); }
+[data-skin="blueprint"] .tile { border-radius: 10px; }
+[data-skin="blueprint"] .btn { text-transform: none; letter-spacing: .02em; font-variation-settings: 'wdth' 96, 'wght' 700; }
+[data-skin="blueprint"] .hero .cd { font-variation-settings: 'wdth' 88, 'wght' 650; letter-spacing: -.01em; }
+[data-skin="blueprint"] .wordmark i { border-radius: 50%; background: none; box-shadow: inset 0 0 0 2px var(--off-fill); }
+
+/* ---------- 3. VARSITY · the jersey ----------
+   Kelly green and gold, everything pill-shaped, thick outlines,
+   names in condensed caps the way they are on a back. */
+:root[data-skin="varsity"] {
+  --ground:#ffffff; --raised:#f4f6f4; --sunk:#e8ece8;
+  --line:#cbd4cb; --line-hard:#8fa08f;
+  --ink:#0b1a10; --ink-2:#3c4f42; --ink-3:#6c7d72;
+  --on:#046a38; --on-fill:#047a40; --on-ink:#ffffff; --on-soft:#d8f0e2;
+  --off:#8a5a00; --off-fill:#b8860b; --off-ink:#ffffff; --off-soft:#fdf0cf;
+  --role:#8a1538; --role-fill:#a6183f; --role-ink:#ffffff; --role-soft:#fde4ea;
+  --alert:#8a0019; --alert-fill:#b00020; --alert-ink:#ffffff; --alert-soft:#ffdde2;
+  --r-sm:8px; --r-md:14px; --r-lg:20px; --r-btn:999px; --r-chip:999px;
+  --bw:2.5px; --tile-bw:3px;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="varsity"]:not([data-theme="day"]) {
+    --ground:#0a0f0b; --raised:#141c16; --sunk:#101710;
+    --line:#273226; --line-hard:#445046;
+    --ink:#f1f7f1; --ink-2:#a9bbae; --ink-3:#7b8d80;
+    --on:#2fd37a; --on-fill:#2fd37a; --on-ink:#04210f; --on-soft:rgba(47,211,122,.16);
+    --off:#f5c242; --off-fill:#f5c242; --off-ink:#241a00; --off-soft:rgba(245,194,66,.16);
+    --role:#ff7b9c; --role-fill:#ff7b9c; --role-ink:#2b0010; --role-soft:rgba(255,123,156,.18);
+    --alert:#ff5a6e; --alert-fill:#ff5a6e; --alert-ink:#2b0007; --alert-soft:rgba(255,90,110,.18);
+  }
+}
+:root[data-skin="varsity"][data-theme="night"] {
+  --ground:#0a0f0b; --raised:#141c16; --sunk:#101710;
+  --line:#273226; --line-hard:#445046;
+  --ink:#f1f7f1; --ink-2:#a9bbae; --ink-3:#7b8d80;
+  --on:#2fd37a; --on-fill:#2fd37a; --on-ink:#04210f; --on-soft:rgba(47,211,122,.16);
+  --off:#f5c242; --off-fill:#f5c242; --off-ink:#241a00; --off-soft:rgba(245,194,66,.16);
+  --role:#ff7b9c; --role-fill:#ff7b9c; --role-ink:#2b0010; --role-soft:rgba(255,123,156,.18);
+  --alert:#ff5a6e; --alert-fill:#ff5a6e; --alert-ink:#2b0007; --alert-soft:rgba(255,90,110,.18);
+}
+:root[data-skin="varsity"][data-theme="day"] {
+  --ground:#ffffff; --raised:#f4f6f4; --sunk:#e8ece8;
+  --line:#cbd4cb; --line-hard:#8fa08f;
+  --ink:#0b1a10; --ink-2:#3c4f42; --ink-3:#6c7d72;
+  --on:#046a38; --on-fill:#047a40; --on-ink:#ffffff; --on-soft:#d8f0e2;
+  --off:#8a5a00; --off-fill:#b8860b; --off-ink:#ffffff; --off-soft:#fdf0cf;
+  --role:#8a1538; --role-fill:#a6183f; --role-ink:#ffffff; --role-soft:#fde4ea;
+  --alert:#8a0019; --alert-fill:#b00020; --alert-ink:#ffffff; --alert-soft:#ffdde2;
+}
+[data-skin="varsity"] .nm,
+[data-skin="varsity"] .tile .who,
+[data-skin="varsity"] .col-names .who,
+[data-skin="varsity"] .leader .who {
+  text-transform: uppercase; letter-spacing: .01em;
+  font-variation-settings: 'wdth' 78, 'wght' 850;
+}
+[data-skin="varsity"] .chip { font-variation-settings: 'wdth' 82, 'wght' 800; text-transform: uppercase; }
+[data-skin="varsity"] .btn { letter-spacing: .09em; font-variation-settings: 'wdth' 96, 'wght' 850; }
+[data-skin="varsity"] .btn.square { border-radius: 999px; }
+[data-skin="varsity"] .gantt-bar { border-radius: 999px; }
+[data-skin="varsity"] .gantt-track { border-radius: 999px; }
+[data-skin="varsity"] .bar-track,
+[data-skin="varsity"] .bar-fill { border-radius: 999px; }
+[data-skin="varsity"] .prog-seg { border-radius: 999px; }
+[data-skin="varsity"] .wordmark { letter-spacing: -.03em; font-variation-settings: 'wdth' 82, 'wght' 900; }
+[data-skin="varsity"] .hero .cd { font-variation-settings: 'wdth' 86, 'wght' 880; }
+[data-skin="varsity"] .sheet { border-radius: var(--r-lg) var(--r-lg) 0 0; }
+
+/* ---- the picker itself ---- */
+.skins { display: grid; grid-template-columns: repeat(auto-fit, minmax(146px, 1fr)); gap: 8px; }
+.skin {
+  border: 2px solid var(--line); border-radius: var(--r-lg);
+  padding: 11px 12px; text-align: left; background: var(--raised);
+  display: flex; flex-direction: column; gap: 8px;
+  transition: transform .09s ease;
+}
+.skin:active { transform: scale(.98); }
+.skin.on { border-color: var(--on); background: var(--on-soft); }
+.skin .nm { font-size: 15px; }
+.skin .note { font-size: 11.5px; line-height: 1.4; }
+.swatch { display: flex; height: 22px; overflow: hidden; }
+.swatch i { flex: 1; display: block; }
+.swatch.round { border-radius: 999px; }
+.swatch.soft { border-radius: 6px; }
+.swatch.sharp { border-radius: 0; }
 </style>
 </head>
 <body>
@@ -803,6 +1095,7 @@ function defaults() {
       haptics: true,
       keepAlive: false,  // silent audio loop to keep the horn alive with the screen off
       theme: 'auto',
+      skin: 'blueprint',
     },
     game: null,
     history: [],         // finished games, oldest first
@@ -827,6 +1120,7 @@ function load() {
         if (!merged.game.hist) merged.game.hist = [];
         if (!merged.game.posOf) merged.game.posOf = {};
         if (!merged.game.roleMs) merged.game.roleMs = {};
+        if (!merged.game.lastOn) merged.game.lastOn = {};
         if (!merged.game.scores) merged.game.scores = [];
       }
       return merged;
@@ -1033,6 +1327,9 @@ function positionEligible(eligible) {
 function pickField(candidates, n, ctx) {
   const on = ctx.onCourt;
   const spec = ctx.posEligible || [];
+  const isOn = (id) => on.indexOf(id) >= 0;
+  const lastOff = ctx.lastOff || {};
+  const lastOn = ctx.lastOn || {};
   return candidates.slice().sort((a, b) =>
     (ctx.fair[a] || 0) - (ctx.fair[b] || 0) ||
     // Among children who have played exactly the same, give the ordinary
@@ -1040,8 +1337,16 @@ function pickField(candidates, n, ctx) {
     // guards will be pulled on for the point soon enough; spending them
     // here is what leaves somebody else short at the final buzzer.
     (spec.indexOf(a) >= 0 ? 1 : 0) - (spec.indexOf(b) >= 0 ? 1 : 0) ||
-    (on.indexOf(a) >= 0 ? 1 : 0) - (on.indexOf(b) >= 0 ? 1 : 0) ||
-    (ctx.lastOff[a] || 0) - (ctx.lastOff[b] || 0) ||
+    // somebody sitting goes on ahead of somebody already out there
+    (isOn(a) ? 1 : 0) - (isOn(b) ? 1 : 0) ||
+    // Once minutes are level, the remaining job is to spread the rest
+    // about. Two children on the bench: the one who came off longer ago
+    // goes on. Two already on the court, and one of them has to stay:
+    // keep the one who came on most recently, so nobody is left out
+    // there grinding through shift after shift.
+    (isOn(a)
+      ? (lastOn[b] || 0) - (lastOn[a] || 0)
+      : (lastOff[a] || 0) - (lastOff[b] || 0)) ||
     ctx.order(a) - ctx.order(b)
   ).slice(0, Math.max(0, n));
 }
@@ -1137,6 +1442,7 @@ function project(g, cfg, roster, orderFn) {
     played: Object.assign({}, g.played),
     roleMs: cloneRoleMs(g.roleMs),
     lastOff: Object.assign({}, g.lastOff),
+    lastOn: Object.assign({}, g.lastOn),
     field: g.field.slice(),
     posOf: Object.assign({}, g.posOf),
   };
@@ -1144,7 +1450,19 @@ function project(g, cfg, roster, orderFn) {
   let period = g.period;
   let stint = g.stint;
   let elapsedIntoStint = Math.max(0, g.clockMs - g.segStart);
-  let firstIsCurrent = g.state === 'live' || g.state === 'break';
+  let firstIsCurrent = g.state === 'live';
+
+  /* At a break the period on the clock is over: its final shift has been
+     banked already and the plan resumes at the first shift of the next
+     one. Carrying on from g.stint here would replay a shift that has been
+     and gone, inflating everybody's projected minutes. */
+  if (g.state === 'break') {
+    period = g.period + 1;
+    stint = 0;
+    elapsedIntoStint = 0;
+    firstIsCurrent = true;
+    if (g.pending) { sim.field = g.pending.field.slice(); sim.posOf = Object.assign({}, g.pending.posOf); }
+  }
 
   // if the game has not started, seed shift 0 from the pending lineup
   if (g.state === 'pre') {
@@ -1178,12 +1496,14 @@ function project(g, cfg, roster, orderFn) {
     avail.forEach(id => { fair[id] = sim.played[id] || 0; });
     const next = planNext({
       avail, eligible, posEligible, posOf: sim.posOf, onCourt: court,
-      fair, roleMs: sim.roleMs, lastOff: sim.lastOff, order,
+      fair, roleMs: sim.roleMs, lastOff: sim.lastOff, lastOn: sim.lastOn, order,
     }, cfg, {
       prevGlobal: gStint,
       nextGlobal: globalStint(cfg, nPeriod, nStint),
     });
+    // lastOff is the final shift they played; lastOn the first one they do
     next.out.forEach(id => { sim.lastOff[id] = gStint; });
+    next.in.forEach(id => { sim.lastOn[id] = gStint + 1; });
     sim.field = next.field; sim.posOf = next.posOf;
     period = nPeriod; stint = nStint;
   }
@@ -1214,6 +1534,7 @@ function newGame(squad) {
     played: {},
     roleMs: {},
     lastOff: {},
+    lastOn: {},
     pending: null,
     due: false,
     warnedStint: null,
@@ -1228,7 +1549,7 @@ function newGame(squad) {
       notes: '',
     },
   };
-  squad.forEach(id => { g.played[id] = 0; g.lastOff[id] = 0; });
+  squad.forEach(id => { g.played[id] = 0; g.lastOff[id] = 0; g.lastOn[id] = 0; });
   g.pending = computePending(g, true);
   return g;
 }
@@ -1253,6 +1574,7 @@ function ctxFor(g, projectToBoundary) {
     fair,
     roleMs: g.roleMs,
     lastOff: g.lastOff,
+    lastOn: g.lastOn,
     order: orderOf,
   };
 }
@@ -1395,7 +1717,9 @@ function applySubs() {
     g.field = p.field.slice();
     g.posOf = Object.assign({}, p.posOf);
     const after = onCourt(g);
-    before.forEach(id => { if (after.indexOf(id) < 0) g.lastOff[id] = globalStint(S.cfg, g.period, g.stint); });
+    const gs = globalStint(S.cfg, g.period, g.stint);
+    before.forEach(id => { if (after.indexOf(id) < 0) g.lastOff[id] = gs; });
+    after.forEach(id => { if (before.indexOf(id) < 0) g.lastOn[id] = gs + 1; });
   }
   g.stint = Math.min(g.stint + 1, stintsPerPeriod(S.cfg) - 1);
   g.due = false;
@@ -1415,7 +1739,9 @@ function startNextPeriod() {
     g.field = p.field.slice();
     g.posOf = Object.assign({}, p.posOf);
     const after = onCourt(g);
-    before.forEach(id => { if (after.indexOf(id) < 0) g.lastOff[id] = globalStint(S.cfg, g.period, g.stint); });
+    const gs = globalStint(S.cfg, g.period, g.stint);
+    before.forEach(id => { if (after.indexOf(id) < 0) g.lastOff[id] = gs; });
+    after.forEach(id => { if (before.indexOf(id) < 0) g.lastOn[id] = gs + 1; });
   }
   g.period += 1;
   g.stint = 0;
@@ -1462,12 +1788,13 @@ function swap(a, b) {
     const other = ra ? b : a;
     g.posOf[role] = other;
     if (onF(other)) g.field = g.field.map(x => x === other ? holder : x);
-    else g.lastOff[holder] = gStint;     // the old holder goes to the bench
+    else { g.lastOff[holder] = gStint; g.lastOn[other] = gStint; }   // the old holder sits
   } else {
     const onId = onF(a) ? a : b;
     const offId = onF(a) ? b : a;
     g.field = g.field.map(x => x === onId ? offId : x);
     g.lastOff[onId] = gStint;
+    g.lastOn[offId] = gStint;
   }
   g.pending = computePending(g, false);
   save(); render();
@@ -1479,7 +1806,7 @@ function setAvailable(id, available) {
   if (available) {
     g.out = g.out.filter(x => x !== id);
     if (!g.squad.includes(id)) g.squad.push(id);
-    if (g.played[id] == null) { g.played[id] = 0; g.lastOff[id] = 0; }
+    if (g.played[id] == null) { g.played[id] = 0; g.lastOff[id] = 0; g.lastOn[id] = 0; }
   } else {
     if (!g.out.includes(id)) g.out.push(id);
     g.field = g.field.filter(x => x !== id);
@@ -1492,7 +1819,11 @@ function setAvailable(id, available) {
       const pool = (ctx.eligible[role] || [])
         .filter(p => ctx.avail.includes(p) && held.indexOf(p) < 0);
       const who = pickHolder(role, pool, ctx);
-      if (who) { g.posOf[role] = who; g.field = g.field.filter(x => x !== who); }
+      if (who) {
+        if (!g.field.includes(who)) g.lastOn[who] = globalStint(S.cfg, g.period, g.stint);
+        g.posOf[role] = who;
+        g.field = g.field.filter(x => x !== who);
+      }
     }
     // backfill the empty shirt from the bench
     const slots = Math.max(0, S.cfg.onField - holderIds(g.posOf).length);
@@ -1500,7 +1831,9 @@ function setAvailable(id, available) {
       const ctx = ctxFor(g, false);
       const court = onCourt(g);
       const bench = ctx.avail.filter(x => court.indexOf(x) < 0);
-      g.field = g.field.concat(pickField(bench, slots - g.field.length, ctx));
+      const add = pickField(bench, slots - g.field.length, ctx);
+      add.forEach(x => { g.lastOn[x] = globalStint(S.cfg, g.period, g.stint); });
+      g.field = g.field.concat(add);
     }
   }
   g.pending = computePending(g, false);
@@ -1817,7 +2150,9 @@ function toast(text, actionLabel, action) {
 }
 
 function open(kind, extra) { overlay = Object.assign({ kind }, extra || {}); paintLayer(); }
-function close() { overlay = null; panelSquad.pick = null; paintLayer(); }
+/* Sheets edit the roster and the settings without re-rendering the screen
+   underneath them, so closing one is where that screen catches up. */
+function close() { overlay = null; panelSquad.pick = null; render(); }
 
 /* ---------------------------- position helpers ---------------------- */
 const positions = () => S.cfg.positions || [];
@@ -1860,12 +2195,49 @@ function render() {
   tick();
 }
 
+/* Two independent axes: how light it is, and what it looks like. */
 function applyTheme() {
-  const t = S.cfg.theme;
+  const cfg = S.cfg;
   const root = document.documentElement;
-  if (t === 'auto') root.removeAttribute('data-theme');
-  else root.setAttribute('data-theme', t);
+  if (cfg.theme === 'auto') root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', cfg.theme);
+  // Hardwood is the palette in :root itself and needs no rules of its
+  // own, but the attribute is set regardless — "which skin is on" should
+  // be a question the page can answer.
+  root.setAttribute('data-skin', cfg.skin || 'blueprint');
+  syncThemeColor();
 }
+
+/* The strip of browser chrome above the page is painted from the meta
+   tag, not the stylesheet, so it has to be told when the skin changes.
+   Guarded all the way down: this is pure decoration and must never be
+   the reason a screen fails to draw. */
+function syncThemeColor() {
+  try {
+    if (typeof getComputedStyle !== 'function') return;
+    if (typeof document.querySelectorAll !== 'function') return;
+    const ground = getComputedStyle(document.documentElement).getPropertyValue('--ground').trim();
+    if (!ground) return;
+    document.querySelectorAll('meta[name="theme-color"]')
+      .forEach(m => m.setAttribute('content', ground));
+  } catch (e) {}
+}
+
+/* Each skin is a whole position, not a colour swap: a palette for both
+   daylight and night, a set of radii, a border weight, and whatever
+   typographic habit goes with it. The swatches are spelled out here
+   rather than read from the stylesheet, so the picker can show a skin
+   without wearing it. */
+const SKINS = [
+  ['blueprint', 'Blueprint', "The coach's playbook. Ink on paper by day, cyanotype by night, dashed rules.",
+    ['#fbfaf6', '#0d6e9e', '#c2410c', '#1f9c6e'], 'soft'],
+  ['hardwood', 'Hardwood', 'Warm gym floor. Teal and orange, softly rounded.',
+    ['#12100d', '#2fe3ac', '#ffa03d', '#b98bff'], 'soft'],
+  ['scoreboard', 'Scoreboard', 'The big board at the end of the gym. Black, LED amber, hard square edges.',
+    ['#05060a', '#27e07a', '#ffb01f', '#43c9ff'], 'sharp'],
+  ['varsity', 'Varsity', 'The jersey. Green and gold, names in caps, everything pill-shaped.',
+    ['#0a0f0b', '#2fd37a', '#f5c242', '#ff7b9c'], 'round'],
+];
 
 const wordmark = (sub) => h('div', { class: 'wordmark grow' },
   h('i'), 'PlayTime', sub ? h('span', { class: 'sub' }, sub) : null);
@@ -2072,6 +2444,18 @@ function screenSeason() {
       games.length + ' game' + (games.length === 1 ? '' : 's') + ' · ' +
       avg1(rec.us, games.length) + ' scored, ' + avg1(rec.them, games.length) + ' allowed per game')
   ));
+
+  // --- a season worth keeping deserves a copy somewhere else ---
+  if (gamesSinceBackup() >= BACKUP_NAG_AFTER) {
+    body.append(h('div', { class: 'warnbox', style: { marginTop: '16px' } },
+      h('span', null, '!'),
+      h('div', { style: { flex: 1 } },
+        h('b', null, gamesSinceBackup() + ' games since your last backup.'),
+        ' Everything here lives on this phone only.',
+        h('button', {
+          class: 'btn', style: { width: '100%', marginTop: '9px' }, onclick: downloadBackup
+        }, 'Back up now'))));
+  }
 
   // --- leaders ---
   const topPts = rows.slice().sort((a, b) => b.pts - a.pts)[0];
@@ -2313,6 +2697,9 @@ function downloadBackup() {
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+    S.backupGames = S.history.length;
+    S.backupAt = Date.now();
+    save(true);
     toast('Backup saved');
   } catch (e) { toast('Could not save the backup'); }
 }
@@ -2403,7 +2790,7 @@ function screenLineup() {
 
   body.append(h('div', { class: 'sec' },
     h('div', { class: 'sec-head' }, lbl('Rotation preview')),
-    rotationPreview(g)
+    rotationPanel(g)
   ));
 
   wrap.append(h('div', { class: 'dock' },
@@ -2569,13 +2956,23 @@ function screenGame() {
   if (ul) wrap.append(h('div', { class: 'undo-row' },
     h('button', { class: 'undo-btn', onclick: undo }, '↶ Undo ' + ul)));
 
-  wrap.append(h('div', { class: 'dock' },
+  /* Two rows, because there are two different jobs here. The top row is
+     the clock and the rotation; scoring is its own thing, pressed more
+     often than anything else in the app, and gets a row to itself in a
+     colour nothing else in the dock ever takes. */
+  wrap.append(h('div', { class: 'dock stack' },
+    h('div', { class: 'row' },
+      h('button', {
+        class: 'btn square', 'aria-label': g.running ? 'Pause the clock' : 'Start the clock',
+        onclick: () => g.running ? pauseClock() : startClock()
+      }, g.running ? '❚❚' : '▶'),
+      primary),
     h('button', {
-      class: 'btn square', 'aria-label': g.running ? 'Pause the clock' : 'Start the clock',
-      onclick: () => g.running ? pauseClock() : startClock()
-    }, g.running ? '❚❚' : '▶'),
-    primary,
-    h('button', { class: 'btn square', onclick: () => open('score'), 'aria-label': 'Record a basket' }, '🏀')
+      class: 'btn score big', style: { width: '100%' },
+      onclick: () => open('score'), 'aria-label': 'Record a basket'
+    },
+      h('span', { class: 'ball' }, '🏀'), 'Score',
+      h('span', { class: 'tally fig' }, sc.us, h('span', { class: 'sep' }, '–'), sc.them))
   ));
 
   return wrap;
@@ -2658,11 +3055,263 @@ function rotationPreview(g) {
   }));
 }
 
+
+/* A chart of the rotation still to come: a row per player, a bar for
+   every stretch they are on the court. The list above says what happens;
+   this says what the game looks like — who is about to run for ten
+   minutes straight, and who has a gap you had not noticed.
+
+   It covers exactly what the plan covers, which is from the current
+   shift to the final buzzer. Minutes already played are a single number
+   per player, not a record of when, so there is nothing honest to draw
+   to the left of now. */
+function rotationChart(g) {
+  const cfg = S.cfg;
+  const proj = project(g, cfg, S.roster, orderOf);
+  const stints = proj.stints;
+  if (!stints.length) return null;
+
+  const n = stints.length;
+  const col = 100 / n;                       // every shift is the same width
+  const at = (i) => i * col;
+
+  const tick = (i) => h('div', { class: 'gantt-tick', style: { left: at(i) + '%' } });
+  const periodCut = (i) => h('div', { class: 'gantt-period', style: { left: at(i) + '%' } });
+  // indexes where a new period starts, other than the first column
+  const cuts = stints.map((s, i) => (i > 0 && s.stint === 0) ? i : -1).filter(i => i >= 0);
+
+  /* Where the clock actually is, as a fraction of the first shift drawn. */
+  const nowLine = () => {
+    if (g.state !== 'live') return null;
+    const into = clamp(g.clockMs - stints[0].stint * stintMs(cfg), 0, stintMs(cfg));
+    return h('div', { class: 'gantt-now', style: { left: (at(0) + (into / stintMs(cfg)) * col) + '%' } });
+  };
+
+  const scaffold = () => [
+    Array.from({ length: n - 1 }, (_, k) => tick(k + 1)),
+    cuts.map(periodCut),
+  ];
+
+  /* Contiguous shifts merge into one bar; a change of position starts a
+     new one, because that is a different job. */
+  const barsFor = (id) => {
+    const out = [];
+    stints.forEach((s, i) => {
+      const role = Object.keys(s.posOf).find(k => s.posOf[k] === id) || null;
+      if (!role && !s.field.includes(id)) return;
+      const last = out[out.length - 1];
+      if (last && last.to === i && last.role === role) last.to = i + 1;
+      else out.push({ from: i, to: i + 1, role });
+    });
+    return out;
+  };
+
+  const avail = g.squad.filter(id => !g.out.includes(id));
+  const rows = avail
+    .map(id => ({ id, total: proj.totals[id] || 0 }))
+    .sort((a, b) => b.total - a.total || orderOf(a.id) - orderOf(b.id));
+
+  /* header: period bands if there is more than one, then shift numbers */
+  const head = [];
+  if (cfg.periods > 1) {
+    const bands = [];
+    stints.forEach((s, i) => {
+      const last = bands[bands.length - 1];
+      if (last && last.period === s.period) last.to = i + 1;
+      else bands.push({ period: s.period, from: i, to: i + 1 });
+    });
+    head.push(h('div', { class: 'gantt-row gantt-head' },
+      h('div', { class: 'gantt-name lbl' }, ''),
+      h('div', { class: 'gantt-track' }, bands.map(b =>
+        h('div', {
+          class: 'gantt-cell period',
+          style: { left: at(b.from) + '%', width: (at(b.to) - at(b.from)) + '%' }
+        }, periodName(b.period, cfg.periods))))
+    ));
+  }
+  head.push(h('div', { class: 'gantt-row gantt-head' },
+    h('div', { class: 'gantt-name lbl' }, 'Shift'),
+    h('div', { class: 'gantt-track' },
+      stints.map((s, i) => h('div', {
+        class: 'gantt-cell', style: { left: at(i) + '%', width: col + '%' }
+      }, String(s.stint + 1))))
+  ));
+
+  const chart = h('div', { class: 'gantt' },
+    head,
+    rows.map(r => h('div', { class: 'gantt-row' },
+      h('div', { class: 'gantt-name' }, nameOf(r.id), h('span', { class: 't' }, mins(r.total) + 'm')),
+      h('div', { class: 'gantt-track' },
+        scaffold(),
+        barsFor(r.id).map(b => {
+          const wide = (b.to - b.from) * col;
+          return h('div', {
+            class: 'gantt-bar' + (b.role ? ' role' : ''),
+            style: { left: at(b.from) + '%', width: wide + '%' },
+            title: nameOf(r.id) + ' · shift ' + (stints[b.from].stint + 1) +
+              (b.to - b.from > 1 ? '–' + stints[b.to - 1].stint + 1 : '') +
+              (b.role ? ' · ' + (positionById(b.role) || {}).name : ''),
+          }, b.role && wide > 9 ? h('span', { class: 'tag' }, positionTag(b.role)) : null);
+        }),
+        nowLine()
+      )
+    ))
+  );
+
+  return h('div', null,
+    h('div', { class: 'gantt-scroll' }, chart),
+    h('div', { class: 'legend gantt-foot' },
+      h('span', null, h('i', { style: { background: 'var(--on-fill)' } }), 'On the court'),
+      positions().length
+        ? h('span', null, h('i', { style: { background: 'var(--role-fill)' } }), 'In a position')
+        : null,
+      g.state === 'live'
+        ? h('span', null, h('i', { style: { background: 'var(--alert-fill)' } }), 'Now')
+        : null
+    )
+  );
+}
+
+/* The rotation, twice: once as a list of who swaps when, once as a
+   picture of the whole thing. */
+function rotationPanel(g) {
+  const chart = rotationChart(g);
+  return h('div', null,
+    rotationPreview(g),
+    chart ? h('div', { class: 'sec' },
+      h('div', { class: 'sec-head' }, lbl('Who is on, and when'),
+        h('div', { class: 'note' }, g.state === 'pre' ? 'The whole game' : 'From here to the buzzer')),
+      chart) : null
+  );
+}
+
+
+/* ===================== installing, offline, durability ==============
+   Three separate promises, none of which the app depends on:
+   the service worker makes it open with no signal, installing it makes
+   the browser far less willing to throw the season away, and the nudge
+   makes sure there is a copy somewhere that is not this phone.
+   Every call here is wrapped, because none of it is worth a blank
+   screen on a touchline.
+   ==================================================================== */
+
+function registerWorker() {
+  try {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    if (location.protocol === 'file:') return;   // workers need a real origin
+    // updateViaCache:'none' keeps the worker script itself out of the HTTP
+    // cache, so a new one is noticed on the next launch rather than
+    // whenever the browser feels like revalidating it
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then(reg => { try { reg.update(); } catch (e) {} })
+      .catch(() => {});
+  } catch (e) {}
+}
+
+/* localStorage is evictable: a browser short of space may bin it without
+   asking, and this is a season. Asking for persistence costs nothing and
+   is usually granted once the app has been installed or used a little. */
+let durable = null;          // true, false, or null for "not asked yet"
+async function askForDurableStorage() {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.storage || !navigator.storage.persist) return;
+    if (await navigator.storage.persisted()) { durable = true; return; }
+    // only worth asking once there is something worth keeping
+    if (!S.history.length && S.roster.length < 3) return;
+    durable = await navigator.storage.persist();
+  } catch (e) { durable = null; }
+}
+
+const install = (() => {
+  let deferred = null;
+  let state = 'unknown';     // ready | installed | ios | unknown
+
+  const standalone = () => {
+    try {
+      return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true;
+    } catch (e) { return false; }
+  };
+  const iPhone = () => {
+    try { return /iPad|iPhone|iPod/.test(navigator.userAgent); } catch (e) { return false; }
+  };
+
+  return {
+    init() {
+      try {
+        if (standalone()) { state = 'installed'; return; }
+        if (iPhone()) { state = 'ios'; return; }   // Safari has no prompt to offer
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferred = e;
+          state = 'ready';
+          if (overlay && overlay.kind === 'setup') paintLayer();
+        });
+        window.addEventListener('appinstalled', () => {
+          deferred = null; state = 'installed';
+          toast('Installed — it will open from your home screen now');
+          askForDurableStorage();
+        });
+      } catch (e) {}
+    },
+    state: () => state,
+    async go() {
+      if (!deferred) return;
+      try { deferred.prompt(); await deferred.userChoice; } catch (e) {}
+      deferred = null;
+      state = 'unknown';
+      paintLayer();
+    },
+  };
+})();
+
+/* How many games have been played since the last export. */
+function gamesSinceBackup() {
+  return Math.max(0, S.history.length - (S.backupGames || 0));
+}
+const BACKUP_NAG_AFTER = 3;
+
+function installRow() {
+  const s = install.state();
+  if (s === 'installed') {
+    return h('div', { class: 'note' },
+      'Installed on this phone. It opens from the home screen, works with no signal, ' +
+      'and the browser is far less likely to clear the season away.');
+  }
+  if (s === 'ios') {
+    return h('div', { class: 'note' },
+      'To install: tap the Share button in Safari, then ' +
+      String.fromCharCode(8220) + 'Add to Home Screen' + String.fromCharCode(8221) +
+      '. It will then open full screen and work with no signal.');
+  }
+  if (s === 'ready') {
+    return h('div', null,
+      h('button', { class: 'btn go tall', style: { width: '100%' }, onclick: () => install.go() },
+        'Install on this phone'),
+      h('div', { class: 'note', style: { marginTop: '8px' } },
+        'Opens from your home screen, works with no signal, and makes the season much harder to lose.'));
+  }
+  return h('div', { class: 'note' },
+    'Your browser has not offered to install this yet. It still works offline once you have opened it ' +
+    'here a couple of times. On iPhone, use Share → Add to Home Screen.');
+}
+
 /* ======================= overlays: sheets & curtains ================ */
+/* An overlay that is merely being repainted — a shot value chosen, a name
+   ticked, a row deleted — must not replay the animation it arrived with.
+   Anything else reads as a flash on every tap. */
+let overlayKey = null;
+let quietPaint = false;
+
 function paintLayer() {
   const layer = document.getElementById('layer');
   const kids = [];
   const g = S.game;
+
+  const key = (overlay ? overlay.kind + '|' + (overlay.tab || '') + '|' + (overlay.posId || '') : '-') +
+    '#' + (g ? g.state : '-');
+  quietPaint = (key === overlayKey);
+  overlayKey = key;
 
   if (g && g.state === 'break') kids.push(curtainBreak(g));
   else if (g && g.state === 'ft') kids.push(curtainFullTime(g));
@@ -2686,10 +3335,10 @@ function paintLayer() {
 }
 
 function veil(inner) {
-  return h('div', { class: 'veil', onclick: (e) => { if (e.target.classList.contains('veil')) close(); } }, inner);
+  return h('div', { class: 'veil' + (quietPaint ? ' quiet' : ''), onclick: (e) => { if (e.target.classList.contains('veil')) close(); } }, inner);
 }
 function sheet(title, bodyKids, footKids, onBack) {
-  return veil(h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
+  return veil(h('div', { class: 'sheet' + (quietPaint ? ' quiet' : ''), role: 'dialog', 'aria-modal': 'true' },
     h('div', { class: 'grabber' }),
     h('div', { class: 'sheet-head' },
       onBack ? h('button', { class: 'rail-btn', onclick: onBack, 'aria-label': 'Back' }, '‹') : null,
@@ -2732,7 +3381,7 @@ function sheetGame(tab) {
 
   let panel;
   if (tab === 'minutes') panel = panelMinutes(g);
-  else if (tab === 'rotation') panel = rotationPreview(g);
+  else if (tab === 'rotation') panel = rotationPanel(g);
   else if (tab === 'scoring') panel = panelScoring(g);
   else if (tab === 'squad') panel = panelSquad(g);
   else if (tab === 'roster') panel = panelRoster(g);
@@ -3020,26 +3669,39 @@ function sheetSetup(tab, posId) {
 function setupTeam(inPlay) {
   const input = h('input', {
     class: 'input', placeholder: 'Player name', autocapitalize: 'words', autocomplete: 'off',
+    'aria-label': 'New player name',
   });
+  /* Typing in eight names is the one genuinely repetitive job in the app,
+     so adding one must not disturb the box you are typing into. The new
+     row is appended to the list by hand rather than re-rendering: a
+     re-render would destroy the focused input, shut the keyboard and
+     replay the sheet's slide-up animation on every single name. The
+     screen behind catches up when the sheet closes. */
+  const list = h('div', { style: { display: 'flex', flexDirection: 'column' } },
+    S.roster.length
+      ? S.roster.map(p => rosterRow(p, inPlay))
+      : h('div', { class: 'empty' }, 'No players yet.'));
+
   const add = () => {
     const n = input.value.trim();
+    input.value = '';
     if (!n) return;
-    if (S.roster.some(p => p.name.toLowerCase() === n.toLowerCase())) { input.value = ''; return; }
+    if (S.roster.some(p => p.name.toLowerCase() === n.toLowerCase())) return;
     // a new player can do anything until told otherwise
     const pos = {};
     positions().forEach(x => { pos[x.id] = true; });
     const p = { id: uid(), name: n, pos };
+    const first = !S.roster.length;
     S.roster.push(p);
     if (!S.lastSquad.includes(p.id)) S.lastSquad.push(p.id);
-    // a child entered while the game is on has clearly just turned up
+    if (first) list.replaceChildren();          // the "no players yet" line goes
+    list.appendChild(rosterRow(p, inPlay));
+    save();
+    // a child entered while the game is on has clearly just turned up, and
+    // that genuinely does have to replan the game
     if (inPlay) setAvailable(p.id, true);
-    input.value = '';
-    save(); render();
-    setTimeout(() => { const el = document.querySelector('.sheet .input'); el && el.focus(); }, 0);
   };
   input.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
-
-  const inThisGame = (id) => inPlay && S.game.squad.includes(id);
 
   const seasonIn = h('input', {
     class: 'input', placeholder: 'e.g. Rockets · Winter 2026', value: S.season.name || '',
@@ -3060,36 +3722,39 @@ function setupTeam(inPlay) {
         : positions().length
           ? 'This list is remembered between games. Tap a player to say which positions they can fill.'
           : 'This list is remembered between games — you only mark who turned up.'),
-    h('div', { class: 'sec' },
-      S.roster.length
-        ? h('div', { style: { display: 'flex', flexDirection: 'column' } },
-            S.roster.map(p => h('div', {
-              class: 'bar-row',
-              style: { gridTemplateColumns: '1fr auto auto', gap: '8px', padding: '9px 0', borderBottom: '1px solid var(--line)' }
-            },
-              h('div', null,
-                h('div', { class: 'who', style: { fontSize: '16px' } }, p.name),
-                positions().length ? h('div', { class: 'tagrow', style: { marginTop: '4px' } },
-                  positions().map(pos => h('span', {
-                    class: 'rtag' + (p.pos && p.pos[pos.id] ? '' : ' ghost')
-                  }, pos.tag))) : null),
-              positions().length ? h('button', {
-                class: 'btn quiet', style: { minHeight: '38px', padding: '0 12px' },
-                onclick: () => open('setup', { tab: 'positions' })
-              }, 'Edit') : null,
-              inThisGame(p.id)
-                ? h('div', { class: 'note', style: { fontSize: '11px' } }, 'playing')
-                : h('button', {
-                    class: 'btn quiet', style: { minHeight: '38px', padding: '0 12px', color: 'var(--alert)' },
-                    onclick: () => {
-                      S.roster = S.roster.filter(x => x.id !== p.id);
-                      S.lastSquad = S.lastSquad.filter(x => x !== p.id);
-                      save(); render();
-                    }
-                  }, 'Remove')
-            )))
-        : h('div', { class: 'empty' }, 'No players yet.'))
+    h('div', { class: 'sec' }, list)
   );
+}
+
+function rosterRow(p, inPlay) {
+  const inThisGame = inPlay && S.game.squad.includes(p.id);
+  const row = h('div', {
+    class: 'bar-row',
+    style: { gridTemplateColumns: '1fr auto auto', gap: '8px', padding: '9px 0', borderBottom: '1px solid var(--line)' }
+  },
+    h('div', null,
+      h('div', { class: 'who', style: { fontSize: '16px' } }, p.name),
+      positions().length ? h('div', { class: 'tagrow', style: { marginTop: '4px' } },
+        positions().map(pos => h('span', {
+          class: 'rtag' + (p.pos && p.pos[pos.id] ? '' : ' ghost')
+        }, pos.tag))) : null),
+    positions().length ? h('button', {
+      class: 'btn quiet', style: { minHeight: '38px', padding: '0 12px' },
+      onclick: () => open('setup', { tab: 'positions' })
+    }, 'Edit') : null,
+    inThisGame
+      ? h('div', { class: 'note', style: { fontSize: '11px' } }, 'playing')
+      : h('button', {
+          class: 'btn quiet', style: { minHeight: '38px', padding: '0 12px', color: 'var(--alert)' },
+          onclick: () => {
+            S.roster = S.roster.filter(x => x.id !== p.id);
+            S.lastSquad = S.lastSquad.filter(x => x !== p.id);
+            save();
+            row.remove();
+          }
+        }, 'Remove')
+  );
+  return row;
 }
 
 /* The format can still be changed while a lineup is sitting on screen
@@ -3337,11 +4002,31 @@ function setupApp() {
         h('button', { class: cfg.theme === k ? 'on' : '', onclick: () => { cfg.theme = k; save(); render(); } }, t))),
     h('div', { class: 'note', style: { marginTop: '8px' } },
       'Daylight is a high-contrast mode for a bright gym, not just a light theme.'),
+
     h('hr', { class: 'hr' }),
-    h('button', { class: 'linkrow', onclick: () => open('backup') },
+    lbl('Look'),
+    h('div', { class: 'note', style: { margin: '6px 0 10px' } },
+      'Changes the colours and the shapes, nothing else. Each one carries its own daylight mode.'),
+    h('div', { class: 'skins' }, SKINS.map(([k, t, note, sw, shape]) => h('button', {
+      class: 'skin' + (cfg.skin === k ? ' on' : ''),
+      'aria-pressed': cfg.skin === k ? 'true' : 'false',
+      onclick: () => { cfg.skin = k; save(); render(); }
+    },
+      h('div', { class: 'swatch ' + shape }, sw.map(c => h('i', { style: { background: c } }))),
+      h('div', null, h('div', { class: 'nm' }, t), h('div', { class: 'note' }, note))
+    ))),
+
+    h('hr', { class: 'hr' }),
+    lbl('This phone'),
+    h('div', { style: { marginTop: '8px' } }, installRow()),
+    h('button', { class: 'linkrow', style: { marginTop: '10px' }, onclick: () => open('backup') },
       h('div', { class: 'cap' },
         h('div', { class: 't' }, 'Backup'),
-        h('div', { class: 's' }, 'Export or import the whole season')),
+        h('div', { class: 's' }, S.history.length
+          ? (gamesSinceBackup() === 0
+            ? 'Up to date'
+            : gamesSinceBackup() + ' game' + (gamesSinceBackup() === 1 ? '' : 's') + ' since the last one')
+          : 'Export or import the whole season')),
       h('span', { class: 'chev' }, '›'))
   );
 }
@@ -3369,7 +4054,13 @@ function sheetBackup() {
       fileIn),
     h('div', { class: 'note', style: { marginTop: '10px' } },
       'Importing merges by game, so the same file twice is harmless, and two phones can be put together.'),
+    durable === true ? h('div', { class: 'note', style: { marginTop: '10px', color: 'var(--on)' } },
+      'This browser has marked the season as persistent, so it will not be cleared to free up space.') : null,
     h('div', { class: 'sec' }, lbl('On this phone'),
+      S.backupAt ? h('div', { class: 'note', style: { marginTop: '6px' } },
+        'Last backup ' + prettyDate(todayISO(new Date(S.backupAt)), true) +
+        (gamesSinceBackup() ? ' · ' + gamesSinceBackup() + ' game' +
+          (gamesSinceBackup() === 1 ? '' : 's') + ' since' : ' · up to date')) : null,
       h('div', { class: 'note', style: { marginTop: '6px' } },
         S.history.length + ' saved game' + (S.history.length === 1 ? '' : 's') + ' · ' +
         S.roster.length + ' player' + (S.roster.length === 1 ? '' : 's') + ' · ' +
@@ -3386,7 +4077,7 @@ function curtainBreak(g) {
   const benchNext = p ? g.squad.filter(id => !g.out.includes(id) && !p.field.includes(id) && held.indexOf(id) < 0) : [];
   const next = periodLong(g.period + 1, cfg.periods);
   const since = Date.now() - (g.breakAt || Date.now());
-  return h('div', { class: 'curtain' + (since >= BREAK_NAG_MS ? ' overlong' : ''), id: 'curtain-break' },
+  return h('div', { class: 'curtain' + (since >= BREAK_NAG_MS ? ' overlong' : '') + (quietPaint ? ' quiet' : ''), id: 'curtain-break' },
     h('div', { style: { flex: '0 0 auto', display: 'flex', alignItems: 'flex-start', gap: '12px' } },
       h('div', { style: { flex: 1 } },
         lbl(periodLong(g.period, cfg.periods) + ' over'),
@@ -3451,7 +4142,7 @@ function curtainFullTime(g) {
   });
   notesIn.value = g.meta.notes || '';
 
-  return h('div', { class: 'curtain' },
+  return h('div', { class: 'curtain' + (quietPaint ? ' quiet' : '') },
     h('div', { class: 'ft-head', style: { flex: '0 0 auto' } },
       h('div', { class: 'cap' },
         lbl('Final'),
@@ -3619,7 +4310,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'z' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); undo(); }
 });
 
+install.init();
+registerWorker();
 render();
+askForDurableStorage();
 </script>
 </body>
 </html>

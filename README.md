@@ -56,9 +56,19 @@ divide evenly and somebody has to get an extra stint, it goes to whoever
 has spent longest in goal, so the keepers land on the higher share rather
 than the lower one.
 
+Equal minutes does not say *when* a child plays them, and four stints
+spread out are a different afternoon from four in a row. So once fairness
+has had its say, what is left of the decision goes on rest: of two on the
+bench with the same minutes, the one who came off longer ago goes on; of
+two already on the pitch with only one place to keep, the one who came on
+most recently stays, so nobody is left running about stint after stint.
+It never moves a minute — rest is only ever a tie-break between children
+who are already dead level.
+
 `test/logic.test.mjs` proves the properties that matter — even squads come
-out dead level, awkward ones stay within a single stint of each other, and
-nobody is ever left on ahead of a player with fewer minutes.
+out dead level, awkward ones stay within a single stint of each other,
+nobody is ever left on ahead of a player with fewer minutes, and with a
+bench of two or more nobody is left on for three stints running.
 
 ## Where things live
 

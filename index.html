@@ -637,6 +637,7 @@ function load() {
       const s = JSON.parse(raw);
       const merged = Object.assign(defaults(), s, { cfg: Object.assign(defaults().cfg, s.cfg || {}) });
       if (merged.game && !merged.game.hist) merged.game.hist = [];
+      if (merged.game && !merged.game.lastOn) merged.game.lastOn = {};
       return merged;
     }
   } catch (e) { /* fall through to a clean slate */ }
@@ -747,11 +748,23 @@ function pickKeeper(eligible, ctx, avoid) {
    otherwise-tied players that goes to whoever has spent longest in goal. */
 function pickField(candidates, n, ctx) {
   const on = new Set(ctx.onPitch);
+  const lastOff = ctx.lastOff || {};
+  const lastOn = ctx.lastOn || {};
   return candidates.slice().sort((a, b) =>
     (ctx.fair[a] || 0) - (ctx.fair[b] || 0) ||
     (on.has(a) ? 1 : 0) - (on.has(b) ? 1 : 0) ||
     (ctx.gkMs[b] || 0) - (ctx.gkMs[a] || 0) ||
-    (ctx.lastOff[a] || 0) - (ctx.lastOff[b] || 0) ||
+    // Minutes are settled by here, so what is left to decide is when a
+    // child plays them, and four stints spread out beat four in a row.
+    // Two on the bench: the one who came off longer ago goes on. Two
+    // already on the pitch and only one place to keep: keep whoever came
+    // on most recently, so nobody is left running about for stint after
+    // stint. Knowing only when somebody last came *off* is not enough —
+    // a child who has never come off at all looks, to that number, just
+    // like one who has been sitting since kick-off.
+    (on.has(a)
+      ? (lastOn[b] || 0) - (lastOn[a] || 0)
+      : (lastOff[a] || 0) - (lastOff[b] || 0)) ||
     ctx.order(a) - ctx.order(b)
   ).slice(0, Math.max(0, n));
 }
@@ -803,6 +816,7 @@ function project(g, cfg, roster, orderFn) {
     played: Object.assign({}, g.played),
     gkMs: Object.assign({}, g.gkMs),
     lastOff: Object.assign({}, g.lastOff),
+    lastOn: Object.assign({}, g.lastOn),
     field: g.field.slice(),
     gk: g.gk,
   };
@@ -810,7 +824,19 @@ function project(g, cfg, roster, orderFn) {
   let period = g.period;
   let stint = g.stint;
   let elapsedIntoStint = Math.max(0, g.clockMs - g.segStart);
-  let firstIsCurrent = g.state === 'live' || g.state === 'break';
+  let firstIsCurrent = g.state === 'live';
+
+  /* At a break the period on the clock is over: its final stint has been
+     banked already and the plan resumes at the first stint of the next
+     one. Carrying on from g.stint here would replay a stint that has been
+     and gone, inflating everybody's projected minutes. */
+  if (g.state === 'break') {
+    period = g.period + 1;
+    stint = 0;
+    elapsedIntoStint = 0;
+    firstIsCurrent = true;
+    if (g.pending) { sim.field = g.pending.field.slice(); sim.gk = g.pending.gk; }
+  }
 
   // if the match has not started, seed stint 0 from the pending lineup
   if (g.state === 'pre') {
@@ -846,12 +872,14 @@ function project(g, cfg, roster, orderFn) {
     });
     const next = planNext({
       avail, keepers, gk: sim.gk, onPitch: pitch,
-      fair, gkMs: sim.gkMs, lastOff: sim.lastOff, order,
+      fair, gkMs: sim.gkMs, lastOff: sim.lastOff, lastOn: sim.lastOn, order,
     }, cfg, {
       prevGlobal: gStint,
       nextGlobal: globalStint(cfg, nPeriod, nStint),
     });
+    // lastOff is the last stint they played; lastOn the first one they do
     next.out.forEach(id => { sim.lastOff[id] = gStint; });
+    next.in.forEach(id => { sim.lastOn[id] = gStint + 1; });
     sim.field = next.field; sim.gk = next.gk;
     period = nPeriod; stint = nStint;
   }
@@ -881,6 +909,7 @@ function newGame(squad) {
     played: {},
     gkMs: {},
     lastOff: {},
+    lastOn: {},
     pending: null,
     due: false,
     warnedStint: null,
@@ -889,7 +918,7 @@ function newGame(squad) {
     tieOrder: squad.slice(),
     startedAt: Date.now(),
   };
-  squad.forEach(id => { g.played[id] = 0; g.gkMs[id] = 0; g.lastOff[id] = 0; });
+  squad.forEach(id => { g.played[id] = 0; g.gkMs[id] = 0; g.lastOff[id] = 0; g.lastOn[id] = 0; });
   g.pending = computePending(g, true);
   return g;
 }
@@ -914,6 +943,7 @@ function ctxFor(g, projectToBoundary) {
     fair,
     gkMs: g.gkMs,
     lastOff: g.lastOff,
+    lastOn: g.lastOn,
     order: orderOf,
   };
 }
@@ -1056,7 +1086,9 @@ function applySubs() {
     g.field = p.field.slice();
     g.gk = p.gk;
     const after = new Set(onPitch(g));
-    before.forEach(id => { if (!after.has(id)) g.lastOff[id] = globalStint(S.cfg, g.period, g.stint); });
+    const gs = globalStint(S.cfg, g.period, g.stint);
+    before.forEach(id => { if (!after.has(id)) g.lastOff[id] = gs; });
+    after.forEach(id => { if (!before.has(id)) g.lastOn[id] = gs + 1; });
   }
   g.stint = Math.min(g.stint + 1, stintsPerPeriod(S.cfg) - 1);
   g.due = false;
@@ -1075,7 +1107,9 @@ function startNextPeriod() {
     const before = new Set(onPitch(g));
     g.field = p.field.slice(); g.gk = p.gk;
     const after = new Set(onPitch(g));
-    before.forEach(id => { if (!after.has(id)) g.lastOff[id] = globalStint(S.cfg, g.period, g.stint); });
+    const gs = globalStint(S.cfg, g.period, g.stint);
+    before.forEach(id => { if (!after.has(id)) g.lastOff[id] = gs; });
+    after.forEach(id => { if (!before.has(id)) g.lastOn[id] = gs + 1; });
   }
   g.period += 1;
   g.stint = 0;
@@ -1113,12 +1147,16 @@ function swap(a, b) {
     g.gk = other;
     if (onF(other)) g.field = g.field.map(p => p === other ? oldGk : p);
     else g.field = g.field.slice(); // other came from the bench; old keeper sits
-    if (!onF(other) && oldGk) g.lastOff[oldGk] = globalStint(S.cfg, g.period, g.stint);
+    if (!onF(other) && oldGk) {
+      g.lastOff[oldGk] = globalStint(S.cfg, g.period, g.stint);
+      g.lastOn[other] = globalStint(S.cfg, g.period, g.stint);
+    }
   } else if (onF(a) !== onF(b)) {
     const onId = onF(a) ? a : b;
     const offId = onF(a) ? b : a;
     g.field = g.field.map(p => p === onId ? offId : p);
     g.lastOff[onId] = globalStint(S.cfg, g.period, g.stint);
+    g.lastOn[offId] = globalStint(S.cfg, g.period, g.stint);
   }
   g.pending = computePending(g, false);
   save(); render();
@@ -1130,7 +1168,7 @@ function setAvailable(id, available) {
   if (available) {
     g.out = g.out.filter(x => x !== id);
     if (!g.squad.includes(id)) g.squad.push(id);
-    if (g.played[id] == null) { g.played[id] = 0; g.gkMs[id] = 0; g.lastOff[id] = 0; }
+    if (g.played[id] == null) { g.played[id] = 0; g.gkMs[id] = 0; g.lastOff[id] = 0; g.lastOn[id] = 0; }
   } else {
     if (!g.out.includes(id)) g.out.push(id);
     g.field = g.field.filter(x => x !== id);
@@ -1146,6 +1184,7 @@ function setAvailable(id, available) {
       const ctx = ctxFor(g, false);
       const bench = ctx.avail.filter(x => !onPitch(g).includes(x));
       const add = pickField(bench, slots - g.field.length, ctx);
+      add.forEach(x => { g.lastOn[x] = globalStint(S.cfg, g.period, g.stint); });
       g.field = g.field.concat(add);
     }
   }

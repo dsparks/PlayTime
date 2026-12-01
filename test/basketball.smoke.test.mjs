@@ -8,7 +8,7 @@
  *
  * Run with:  node test/basketball.smoke.test.mjs
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -199,6 +199,48 @@ test('a roster can be built and every player shows up', () => {
   assert(shows('9 of 9'), 'attendance count wrong: ' + screenText().slice(0, 200));
 });
 
+test('adding a player keeps the cursor in the box and does not flash', () => {
+  const S = app.S;
+  app.open('setup', { tab: 'team' });
+  let input = null;
+  walk(layerEl, n => { if (n.attrs && n.attrs['aria-label'] === 'New player name') input = n; });
+  assert(input, 'no player-name field');
+  const sheetBefore = layerEl.childNodes[0];
+
+  input.value = 'Odette';
+  buttons(layerEl).find(b => screenText(b).trim() === 'Add').click();
+
+  eq(S.roster.length, 10, 'the player was not added');
+  eq(S.roster[9].name, 'Odette');
+  eq(input.value, '', 'the box was not cleared for the next name');
+
+  // the regression this guards: a re-render would replace the input the
+  // coach is typing into, dropping focus and replaying the sheet animation
+  let stillThere = false;
+  walk(layerEl, n => { if (n === input) stillThere = true; });
+  assert(stillThere, 'the input was destroyed - focus and the keyboard go with it');
+  assert(layerEl.childNodes[0] === sheetBefore, 'the whole sheet was rebuilt');
+  assert(screenText(layerEl).includes('Odette'), 'the new player is not in the list');
+
+  // a duplicate name is refused without disturbing anything either
+  input.value = 'Odette';
+  buttons(layerEl).find(b => screenText(b).trim() === 'Add').click();
+  eq(S.roster.length, 10, 'a duplicate name was accepted');
+  eq(input.value, '', 'the box should still clear');
+
+  // and removing takes just that row out
+  const rowCount = () => {
+    let n = 0;
+    walk(layerEl, x => { if (String(x.className || '').split(' ').includes('bar-row')) n++; });
+    return n;
+  };
+  const before = rowCount();
+  buttons(layerEl).filter(b => screenText(b).trim() === 'Remove').pop().click();
+  eq(app.S.roster.length, 9, 'remove did not take');
+  eq(rowCount(), before - 1, 'the removed row is still on screen');
+  app.close();
+});
+
 test('the team screen offers a date and an opponent for today', () => {
   app.render();
   assert(shows("Today's game"), 'no fixture section');
@@ -311,6 +353,18 @@ test('tip-off puts the planned five on the court and starts the clock', () => {
   assert(shows('Next sub in'), 'hero label missing: ' + screenText(appEl).slice(0, 200));
   assert(shows('Shift 1 of 6'), 'shift counter wrong');
   assert(!shows('1st half'), 'a one-period game should never mention halves');
+});
+
+test('scoring has a dock row of its own, not a little square', () => {
+  const btn = buttons(appEl).find(b => String(b.className).split(' ').includes('score'));
+  assert(btn, 'no prominent score button in the dock');
+  assert(String(btn.className).split(' ').includes('big'), 'the score button is not full size');
+  assert(screenText(btn).includes('Score'), 'the score button is not labelled');
+  const sc = app.score(app.S.game);
+  assert(screenText(btn).includes(String(sc.us)), 'the score button does not show the score');
+  btn.click();
+  assert(shows('Who scored?'), 'the score button did not open the scoring sheet');
+  app.close();
 });
 
 test('the buzzer goes at the shift boundary without pausing the clock', () => {
@@ -660,6 +714,304 @@ test('dates and averages render for a human, not a machine', () => {
   eq(app.avg1(14, 4), '3.5');
   eq(app.avg1(12, 4), '3', 'a whole number should not read "3.0"');
   eq(app.avg1(5, 0), '—', 'no games means no average, not a division by zero');
+});
+
+/* --------------------------- the rotation chart --------------------- */
+/** Every element carrying a class, anywhere on screen. */
+function byClass(cls, node) {
+  const found = [];
+  walk(node || root, n => {
+    if (String(n.className || '').split(' ').includes(cls)) found.push(n);
+  });
+  return found;
+}
+
+test('the lineup screen draws the rotation as a chart, not just a list', () => {
+  const S = app.S;
+  S.game = app.newGame(S.lastSquad.slice());
+  app.render();
+
+  const rows = byClass('gantt-row', appEl).filter(r => !String(r.className).includes('gantt-head'));
+  eq(rows.length, S.game.squad.length, 'one chart row per player');
+  S.game.squad.forEach(id => assert(screenText(appEl).includes(nameOf(id)), 'missing from the chart: ' + nameOf(id)));
+
+  // the court is always full, and the drawing has to agree: the bars
+  // across every player must cover exactly onField columns per shift
+  const stints = app.stintsPerPeriod(S.cfg) * S.cfg.periods;
+  const col = 100 / stints;
+  const covered = byClass('gantt-bar', appEl).reduce((total, b) => {
+    const w = parseFloat(b.style.width);
+    assert(w > 0, 'a bar with no width');
+    const left = parseFloat(b.style.left);
+    assert(left >= -0.01 && left + w <= 100.01, 'a bar outside the chart: ' + left + ' + ' + w);
+    return total + w / col;
+  }, 0);
+  eq(Math.round(covered), S.cfg.onField * stints, 'the bars do not fill the court every shift');
+});
+
+test('a position shows as its own colour and carries its tag', () => {
+  const pg = app.S.cfg.positions[0];
+  const roleBars = byClass('gantt-bar', appEl).filter(b => String(b.className).includes('role'));
+  assert(roleBars.length, 'no position bars drawn');
+  const stints = app.stintsPerPeriod(app.S.cfg) * app.S.cfg.periods;
+  const col = 100 / stints;
+  const covered = roleBars.reduce((t, b) => t + parseFloat(b.style.width) / col, 0);
+  eq(Math.round(covered), stints, 'the point should be manned for exactly one slot every shift');
+  assert(screenText(roleBars[0]).includes(pg.tag), 'the bar does not say which position it is');
+});
+
+test('before tip-off there is no "now" line, and during the game there is', () => {
+  eq(byClass('gantt-now', appEl).length, 0, 'a clock marker before the game has started');
+  app.startClock();
+  app.open('sheet', { tab: 'rotation' });
+  assert(byClass('gantt-row', layerEl).length > 1, 'no chart on the rotation page');
+  const now = byClass('gantt-now', layerEl);
+  assert(now.length, 'no clock marker during the game');
+  const left = parseFloat(now[0].style.left);
+  assert(left >= 0 && left <= 100, 'the clock marker is off the chart: ' + left);
+  app.close();
+});
+
+test('the chart shrinks as the game goes, covering only what is left', () => {
+  const all = app.stintsPerPeriod(app.S.cfg);
+  advance(5 * 60000);
+  app.applySubs();                       // one shift gone
+  app.open('sheet', { tab: 'rotation' });
+  const shifts = byClass('gantt-cell', layerEl).filter(c => !String(c.className).includes('period'));
+  eq(shifts.length, all - 1, 'the chart should cover only the shifts still to come');
+  // and the bars still fill the court for each of them
+  const col = 100 / (all - 1);
+  const covered = byClass('gantt-bar', layerEl)
+    .reduce((t, b) => t + parseFloat(b.style.width) / col, 0);
+  eq(Math.round(covered), app.S.cfg.onField * (all - 1), 'the shortened chart does not fill the court');
+  app.close();
+  app.S.game = null;
+  app.render();
+});
+
+/* ------------------------------- skins ------------------------------ */
+const PALETTE = [
+  'ground', 'raised', 'sunk', 'line', 'line-hard', 'ink', 'ink-2', 'ink-3',
+  'on', 'on-fill', 'on-ink', 'on-soft', 'off', 'off-fill', 'off-ink', 'off-soft',
+  'role', 'role-fill', 'role-ink', 'role-soft',
+  'alert', 'alert-fill', 'alert-ink', 'alert-soft',
+];
+
+/** Every :root[data-skin=...] rule in the stylesheet, by skin and kind. */
+function skinBlocks() {
+  const out = {};
+  const re = /:root\[data-skin="([a-z]+)"\]([^{]*)\{([^}]*)\}/g;
+  let m;
+  while ((m = re.exec(html))) {
+    const [, skin, rest, body] = m;
+    // :not([data-theme="day"]) contains the substring data-theme="day",
+    // so the media block has to be recognised before the plain ones
+    const kind = rest.includes(':not(') ? 'auto-night'
+      : rest.includes('data-theme="night"') ? 'night'
+        : rest.includes('data-theme="day"') ? 'day' : 'auto-day';
+    const vars = {};
+    body.split(';').forEach(d => {
+      const i = d.indexOf(':');
+      if (i < 0) return;
+      const k = d.slice(0, i).trim();
+      if (k.startsWith('--')) vars[k.slice(2)] = d.slice(i + 1).trim();
+    });
+    (out[skin] || (out[skin] = {}))[kind] = vars;
+  }
+  return out;
+}
+
+test('every skin is complete in both daylight and night', () => {
+  const blocks = skinBlocks();
+  const names = Object.keys(blocks);
+  eq(names.length, 3, 'expected three alternative skins, got ' + names.join(', '));
+  for (const skin of names) {
+    for (const kind of ['auto-day', 'auto-night', 'night', 'day']) {
+      const vars = blocks[skin][kind];
+      assert(vars, `${skin} has no ${kind} block`);
+      PALETTE.forEach(k => assert(k in vars, `${skin}/${kind} is missing --${k}`));
+    }
+  }
+});
+
+test('no skin ships a malformed colour', () => {
+  // the kind of thing a stray keystroke produces, and nothing else catches
+  const ok = /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9.,\s%]+\))$/;
+  const blocks = skinBlocks();
+  for (const skin of Object.keys(blocks)) {
+    for (const kind of Object.keys(blocks[skin])) {
+      const vars = blocks[skin][kind];
+      PALETTE.forEach(k => {
+        if (!(k in vars)) return;
+        assert(ok.test(vars[k]), `${skin}/${kind}: --${k} is "${vars[k]}"`);
+      });
+    }
+  }
+});
+
+test('a skin changes the look and nothing else', () => {
+  const S = app.S;
+  S.game = app.newGame(S.lastSquad.slice());
+  app.startClock();
+  const before = screenText(appEl);
+  for (const [key, title] of [['scoreboard', 'Scoreboard'], ['blueprint', 'Blueprint'], ['varsity', 'Varsity']]) {
+    S.cfg.skin = key;
+    app.render();
+    eq(document.documentElement.getAttribute('data-skin'), key, title + ' did not apply');
+    assert(buttons(appEl).length > 3, title + ' broke the screen');
+    eq(screenText(appEl), before, title + ' changed the words, not just the look');
+  }
+  // Hardwood lives in :root itself, but the attribute is still stated
+  S.cfg.skin = 'hardwood';
+  app.render();
+  eq(document.documentElement.getAttribute('data-skin'), 'hardwood');
+  S.cfg.skin = 'blueprint';
+  app.render();
+  S.game = null;
+});
+
+test('Blueprint is where a new phone starts, and the choice sticks', () => {
+  const key = 'playtime.bb.v1';
+  const keep = store.get(key);
+
+  // a phone that has never run this app
+  store.clear();
+  const fresh = () => new Function(src + ';return {get S(){return S}, save};')();
+  const virgin = fresh();
+  eq(virgin.S.cfg.skin, 'blueprint', 'a new install should open in Blueprint');
+
+  // the coach picks something else, and it is written down
+  virgin.S.cfg.skin = 'varsity';
+  virgin.save(true);
+  assert(String(store.get(key)).includes('"skin":"varsity"'), 'the choice never reached storage');
+
+  // ...and it is still there the next time the page is opened
+  eq(fresh().S.cfg.skin, 'varsity', 'the choice did not survive a reload');
+
+  // a phone that saved its settings before skins existed gets the new default
+  store.set(key, JSON.stringify({ v: 1, roster: [], cfg: { periodMin: 24 } }));
+  const upgraded = fresh();
+  eq(upgraded.S.cfg.skin, 'blueprint', 'an older save should pick up the new default');
+  eq(upgraded.S.cfg.periodMin, 24, 'upgrading must not trample settings already there');
+
+  store.set(key, keep);
+});
+
+test('the look can be chosen from Setup, and says what each one is', () => {
+  app.open('setup', { tab: 'app' });
+  assert(shows('Look'), 'no skin picker in Setup');
+  ['Hardwood', 'Scoreboard', 'Blueprint', 'Varsity'].forEach(t =>
+    assert(shows(t), 'missing skin: ' + t));
+  const varsity = buttons(layerEl).find(b => screenText(b).includes('Varsity'));
+  varsity.click();
+  eq(app.S.cfg.skin, 'varsity', 'tapping a skin did not take');
+  assert(shows('Varsity'), 'the picker vanished after choosing');
+  buttons(layerEl).find(b => screenText(b).includes('Hardwood')).click();
+  eq(app.S.cfg.skin, 'hardwood');
+  app.close();
+});
+
+/* --------------------- installing and offline ----------------------- */
+/* These files ship beside index.html, so nothing in the app would notice
+   if they went missing or stopped agreeing with each other. */
+const sibling = (f) => join(here, '..', 'basketball', f);
+
+test('the page points at a manifest and an iOS icon', () => {
+  assert(/<link rel="manifest" href="manifest\.json">/.test(html), 'no manifest link');
+  assert(/<link rel="apple-touch-icon" href="icons\/apple-touch-icon\.png">/.test(html), 'no apple-touch-icon');
+  assert(/<meta name="apple-mobile-web-app-capable"/.test(html), 'not flagged as web-app capable');
+});
+
+test('the manifest is valid and every icon it names exists', () => {
+  const raw = readFileSync(sibling('manifest.json'), 'utf8');
+  const m = JSON.parse(raw);
+  ['name', 'short_name', 'start_url', 'scope', 'display', 'icons',
+   'background_color', 'theme_color'].forEach(k =>
+    assert(k in m, 'manifest is missing ' + k));
+  eq(m.display, 'standalone', 'it should open as an app, not a tab');
+  // relative, because this is served from a subdirectory, not a domain root
+  assert(m.start_url.startsWith('./'), 'start_url must be relative: ' + m.start_url);
+  assert(m.scope.startsWith('./'), 'scope must be relative: ' + m.scope);
+  assert(m.icons.length >= 2, 'needs at least a 192 and a 512');
+  assert(m.icons.some(i => i.purpose === 'maskable'), 'no maskable icon for Android');
+  m.icons.forEach(i => {
+    const f = sibling(i.src);
+    assert(existsSync(f), 'icon missing from disk: ' + i.src);
+    assert(statSync(f).size > 200, 'icon looks empty: ' + i.src);
+    // the declared size has to be the real one, or launchers pick wrong
+    const px = Number(i.sizes.split('x')[0]);
+    const buf = readFileSync(f);
+    eq(buf.readUInt32BE(16), px, i.src + ' width');
+    eq(buf.readUInt32BE(20), px, i.src + ' height');
+  });
+});
+
+test('the service worker parses and precaches files that are really there', () => {
+  const sw = readFileSync(sibling('sw.js'), 'utf8');
+  new Function(sw.replace(/self\./g, 'this.'));      // throws on a syntax error
+  const shell = sw.slice(sw.indexOf('const SHELL'), sw.indexOf('];', sw.indexOf('const SHELL')));
+  const files = (shell.match(/'\.\/[^']*'/g) || []).map(x => x.slice(1, -1));
+  assert(files.length >= 3, 'the shell list looks empty: ' + files.join(','));
+  files.forEach(f => {
+    if (f === './') return;                          // the directory itself
+    assert(existsSync(sibling(f)), 'precached file does not exist: ' + f);
+  });
+  assert(files.includes('./index.html'), 'the app itself is not precached');
+  assert(/VERSION/.test(sw) && /caches\.delete/.test(sw), 'no way to retire an old cache');
+});
+
+test('an update can actually reach an installed app', () => {
+  const sw = readFileSync(sibling('sw.js'), 'utf8');
+  const has = (hay, needle, why) => assert(hay.includes(needle), why);
+  // the page must be asked for over the network, not served from cache
+  has(sw, "req.mode === 'navigate'", 'navigations are not handled specially');
+  has(sw, "cache: 'reload'",
+    "the navigation fetch would go through the browser's HTTP cache, stalling updates");
+  assert(!sw.includes('withTimeout(fetch(req)'),
+    'plain fetch(req) on a navigation re-reads the HTTP cache');
+  has(sw, 'skipWaiting', 'a new worker would wait until every tab was closed');
+  has(sw, 'clients.claim', 'a new worker would not take over open pages');
+  // and the worker script itself must not come from the browser cache
+  has(html, "updateViaCache: 'none'",
+    'sw.js is registered without updateViaCache, so a new one may go unnoticed');
+  has(html, 'reg.update()', 'nothing ever asks for an update check');
+});
+
+test('the icons use the same navy as the manifest says it will', () => {
+  const m = JSON.parse(readFileSync(sibling('manifest.json'), 'utf8'));
+  eq(m.background_color, '#0b1f33', 'splash colour should be Blueprint night');
+  eq(m.theme_color, m.background_color, 'theme and splash should agree');
+});
+
+test('a season nags for a backup once it is worth losing', () => {
+  const S = app.S;
+  const keep = S.history.slice();
+  const rec = S.history[0];
+  // three more games since the last export
+  S.history = [rec, { ...rec, id: 'x1' }, { ...rec, id: 'x2' }, { ...rec, id: 'x3' }];
+  S.backupGames = 1;
+  app.go('season', { season: rec.season });
+  assert(shows('since your last backup'), 'no nudge after three unsaved games');
+  assert(shows('Back up now'), 'the nudge offers no way to act on it');
+
+  // exporting clears it
+  app.downloadBackup();
+  eq(S.backupGames, S.history.length, 'the export was not recorded');
+  app.go('season', { season: rec.season });
+  assert(!shows('since your last backup'), 'the nudge outstayed its welcome');
+
+  S.history = keep;
+  S.backupGames = keep.length;
+  app.go('team');
+});
+
+test('Setup explains how to install, whatever the browser is', () => {
+  app.open('setup', { tab: 'app' });
+  assert(shows('This phone'), 'no install section');
+  // the stub browser offers no prompt, so the honest fallback should show
+  assert(shows('Add to Home Screen') || shows('Install on this phone') || shows('works offline'),
+    'no guidance at all: ' + screenText(layerEl).slice(-300));
+  app.close();
 });
 
 /* -------------------------- the other formats ----------------------- */

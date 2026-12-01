@@ -179,6 +179,121 @@ test('nobody sits out more than two shifts running', () => {
   }
 });
 
+/* ------------------------------- rest ------------------------------
+   Once minutes are settled there is still a choice to make about *when*
+   each child plays, and the answer is: spread the rest out. A child who
+   rests r times over a game breaks their playing into at most r+1 runs,
+   so the shortest their longest run can possibly be is ceil(plays/(r+1)).
+   Where that floor is reachable, the planner is expected to reach it. */
+function runsOf(roster, cfg) {
+  const { proj } = playOut(roster, cfg);
+  const rows = {};
+  roster.forEach(p => { rows[p.id] = []; });
+  proj.stints.forEach(s => {
+    const court = courtOf(s);
+    roster.forEach(p => rows[p.id].push(court.includes(p.id)));
+  });
+  return Object.keys(rows).map(id => {
+    const row = rows[id];
+    let run = 0, worst = 0;
+    row.forEach(on => { run = on ? run + 1 : 0; worst = Math.max(worst, run); });
+    return { id, row, worst, plays: row.filter(Boolean).length, rests: row.filter(x => !x).length };
+  });
+}
+
+/** Adjacent pairs of played shifts, summed over the squad: lower is more rest. */
+function churn(roster, cfg) {
+  return runsOf(roster, cfg).reduce((total, r) => {
+    let run = 0, pairs = 0;
+    r.row.forEach(on => { run = on ? run + 1 : 0; if (run >= 2) pairs++; });
+    return total + pairs;
+  }, 0);
+}
+
+test('rest does not quietly regress', () => {
+  /* A back-to-back count per squad size, measured once the rest rules were
+     in. These are ceilings, not targets: a planner that does better still
+     passes, one that slips back does not. The perfect-play lower bounds
+     are lower for some sizes, but reaching them needs whole-game lookahead,
+     which would cost the self-correction that survives a late arrival or a
+     swap made by hand. */
+  const ceiling = { 6: 20, 7: 15, 8: 10, 9: 5, 10: 0, 11: 0, 12: 0, 13: 0 };
+  for (const n of Object.keys(ceiling)) {
+    const got = churn(team(Number(n)), cfgOf());
+    assert(got <= ceiling[n],
+      `${n} players: ${got} back-to-back shifts, was ${ceiling[n]}`);
+  }
+});
+
+test('a two-deep bench is as good as it can be, which is not perfect', () => {
+  // Seven players with five on the court: two of them must play five of
+  // the six shifts, and five plays around one rest is a run of three
+  // however you arrange it. An exhaustive search over every legal
+  // six-shift rotation confirms somebody on four shifts is also forced
+  // to a run of three — so three is the floor here, not a shortcoming.
+  const runs = runsOf(team(7), cfgOf());
+  const worst = Math.max(...runs.map(r => r.worst));
+  eq(worst, 3, 'seven players, five on court: three in a row is the proven optimum');
+  // six players is tighter still, and likewise already optimal: everybody
+  // rests exactly once, so whoever rests first or last plays the other five
+  eq(Math.max(...runsOf(team(6), cfgOf()).map(r => r.worst)), 5);
+});
+
+test('an evenly dividing squad never plays anyone twice in a row', () => {
+  // 10 players, 5 on court, 6 shifts: three shifts each, perfectly alternating
+  for (const r of runsOf(team(10), cfgOf())) {
+    eq(r.plays, 3, r.id + ' should play three shifts');
+    eq(r.worst, 1, r.id + ' played back-to-back: ' + r.row.map(v => v ? '#' : '.').join(''));
+  }
+});
+
+test('three shifts running never happens with a bench of three or more', () => {
+  for (const n of [8, 9, 10, 11, 12]) {
+    for (const r of runsOf(team(n), cfgOf())) {
+      assert(r.worst <= 2,
+        `${n} players: ${r.id} was left out there for ${r.worst} shifts running`);
+    }
+  }
+});
+
+test('rest is spread even when a position keeps pulling the same few on', () => {
+  const pg = pos('pg', [0, 1, 2]);
+  const cfg = cfgOf({ positions: [pg] });
+  for (const r of runsOf(team(9, [pg]), cfg)) {
+    assert(r.worst <= 2, `${r.id} played ${r.worst} shifts running with a position in play`);
+  }
+});
+
+test('among equals, the child who has been out there longest comes off', () => {
+  // both have played the same; a came on at the tip, b came on last shift.
+  // Only one can stay, and it must be b — a has been grinding.
+  const ctx = {
+    fair: { a: 10, b: 10 }, onCourt: ['a', 'b'], posEligible: [],
+    lastOff: {}, lastOn: { a: 0, b: 2 },
+    order: (id) => (id === 'a' ? 0 : 1),
+  };
+  eq(L.pickField(['a', 'b'], 1, ctx).join(), 'b', 'the one who has been on longest should come off');
+});
+
+test('among equals on the bench, the one who came off longest ago goes on', () => {
+  const ctx = {
+    fair: { a: 10, b: 10 }, onCourt: [], posEligible: [],
+    lastOff: { a: 1, b: 3 }, lastOn: {},
+    order: (id) => (id === 'a' ? 1 : 0),      // order would have picked b
+    };
+  eq(L.pickField(['a', 'b'], 1, ctx).join(), 'a', 'the longer rest should go on first');
+});
+
+test('resting people out does not cost anyone a minute', () => {
+  // the whole point: rest is chosen only among children who are already level
+  eq(playOut(team(10), cfgOf()).spread, 0);
+  eq(playOut(team(5), cfgOf()).spread, 0);
+  for (const n of [6, 7, 8, 9, 11, 12, 13]) {
+    const cfg = cfgOf();
+    assert(playOut(team(n), cfg).spread <= L.stintMs(cfg) + 1, n + ' players: minutes drifted');
+  }
+});
+
 test('a squad smaller than the court puts everyone on for the whole game', () => {
   const r = playOut(team(4), cfgOf());
   eq(r.spread, 0);
@@ -332,6 +447,27 @@ test('role time is accounted separately from court time', () => {
     assert(L.roleTotal(proj.roleTotals, id) <= totals[id] + 1,
       `${id} cannot have spent longer at the point than on the court`);
   }
+});
+
+test('at a break the plan starts from the next period, not the one just played', () => {
+  const cfg = cfgOf({ periods: 2, periodMin: 10, stintMin: 5 });
+  const roster = team(8);
+  const order = (id) => roster.findIndex(p => p.id === id);
+  const g = gameOf(roster, cfg);
+  // half time: the second of this period's two shifts has been banked
+  g.state = 'break'; g.period = 1; g.stint = 1;
+  g.clockMs = 10 * MIN; g.segStart = 10 * MIN;
+  g.field = ['p0', 'p1', 'p2', 'p3', 'p4'];
+  roster.forEach(p => { g.played[p.id] = 0; });
+  ['p0', 'p1', 'p2', 'p3', 'p4'].forEach(id => { g.played[id] = 10 * MIN; });
+
+  const proj = L.project(g, cfg, roster, order);
+  eq(proj.stints.length, 2, 'only the second period remains');
+  assert(proj.stints.every(s => s.period === 2),
+    'a shift from the period just finished was replayed: ' +
+    JSON.stringify(proj.stints.map(s => 'P' + s.period + 'S' + s.stint)));
+  const added = Object.keys(proj.totals).reduce((a, id) => a + (proj.totals[id] - (g.played[id] || 0)), 0);
+  eq(Math.round(added / MIN), cfg.onField * 10, 'projected minutes inflated past the final buzzer');
 });
 
 /* --------------------------- self-correction ----------------------- */

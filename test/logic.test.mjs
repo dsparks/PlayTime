@@ -59,15 +59,15 @@ function gameOf(roster, cfg) {
   const g = {
     squad, out: [], state: 'pre', period: 1, clockMs: 0, running: false,
     stint: 0, segStart: 0, field: [], gk: null,
-    played: {}, gkMs: {}, lastOff: {}, pending: null, goals: [],
+    played: {}, gkMs: {}, lastOff: {}, lastOn: {}, pending: null, goals: [],
   };
-  squad.forEach(id => { g.played[id] = 0; g.gkMs[id] = 0; g.lastOff[id] = 0; });
+  squad.forEach(id => { g.played[id] = 0; g.gkMs[id] = 0; g.lastOff[id] = 0; g.lastOn[id] = 0; });
   const order = (id) => roster.findIndex(p => p.id === id);
   const keepers = roster.filter(p => p.gk).map(p => p.id);
   g.pending = L.planNext({
     avail: squad, keepers, gk: null, onPitch: [],
     fair: Object.fromEntries(squad.map(id => [id, 0])),
-    gkMs: g.gkMs, lastOff: g.lastOff, order,
+    gkMs: g.gkMs, lastOff: g.lastOff, lastOn: g.lastOn, order,
   }, cfg, { prevGlobal: null, nextGlobal: 0 });
   return g;
 }
@@ -164,6 +164,90 @@ test('nobody sits out twice in a row while someone else plays throughout', () =>
   }
 });
 
+/* ------------------------------- rest ------------------------------
+   Equal minutes does not say *when* a child plays them, and four stints
+   spread out are a different afternoon from four in a row. */
+function runsOf(roster, cfg) {
+  const { proj } = playOut(roster, cfg);
+  const rows = {};
+  roster.forEach(p => { rows[p.id] = []; });
+  proj.stints.forEach(s => {
+    const pitch = s.gk ? [s.gk, ...s.field] : s.field;
+    roster.forEach(p => rows[p.id].push(pitch.includes(p.id)));
+  });
+  return roster.map(p => {
+    const row = rows[p.id];
+    let run = 0, worst = 0, pairs = 0;
+    row.forEach(on => {
+      run = on ? run + 1 : 0;
+      if (run > worst) worst = run;
+      if (run >= 2) pairs++;
+    });
+    return { id: p.id, row, worst, pairs };
+  });
+}
+
+test('nobody is left on for three stints running once there is a bench', () => {
+  for (const n of [6, 7, 8, 9, 10, 11, 12]) {
+    for (const r of runsOf(team(n), cfgOf())) {
+      assert(r.worst <= 2,
+        `${n} players: ${r.id} played ${r.worst} stints running ` +
+        r.row.map(v => v ? '#' : '.').join(''));
+    }
+  }
+});
+
+test('a one-player bench is still handled, just not comfortably', () => {
+  // five players and four on the field: everybody rests exactly twice in
+  // ten stints, so somebody is always running about for a long stretch.
+  // Four is what the planner manages; it used to be seven.
+  const worst = Math.max(...runsOf(team(5), cfgOf()).map(r => r.worst));
+  assert(worst <= 4, 'five players: longest run was ' + worst);
+});
+
+test('a full bench alternates perfectly', () => {
+  // eight players, four on the field: five stints each, never twice running
+  for (const r of runsOf(team(8), cfgOf())) {
+    eq(r.worst, 1, r.id + ' doubled up: ' + r.row.map(v => v ? '#' : '.').join(''));
+  }
+});
+
+test('rest does not quietly regress', () => {
+  const ceiling = { 5: 27, 6: 18, 7: 9, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0 };
+  for (const n of Object.keys(ceiling)) {
+    const got = runsOf(team(Number(n)), cfgOf()).reduce((a, r) => a + r.pairs, 0);
+    assert(got <= ceiling[n], `${n} players: ${got} back-to-back stints, was ${ceiling[n]}`);
+  }
+});
+
+test('among equals, whoever has been on longest comes off', () => {
+  // both have played the same; a has been on since kick-off, b came on
+  // last stint. Only one place to keep, and it must go to b.
+  const ctx = {
+    fair: { a: 10, b: 10 }, onPitch: ['a', 'b'], gkMs: {},
+    lastOff: {}, lastOn: { a: 0, b: 3 },
+    order: (id) => (id === 'a' ? 0 : 1),
+  };
+  eq(L.pickField(['a', 'b'], 1, ctx).join(), 'b', 'the one grinding should come off');
+});
+
+test('among equals on the bench, the longer rest goes on', () => {
+  const ctx = {
+    fair: { a: 10, b: 10 }, onPitch: [], gkMs: {},
+    lastOff: { a: 1, b: 4 }, lastOn: {},
+    order: (id) => (id === 'a' ? 1 : 0),       // order alone would pick b
+  };
+  eq(L.pickField(['a', 'b'], 1, ctx).join(), 'a', 'the longer rest should go on first');
+});
+
+test('spreading the rest never costs anybody a minute', () => {
+  eq(playOut(team(8), cfgOf()).spread, 0);
+  for (const n of [5, 6, 7, 9, 10, 11, 12]) {
+    const cfg = cfgOf();
+    assert(playOut(team(n), cfg).spread <= L.stintMs(cfg) + 1, n + ' players: minutes drifted');
+  }
+});
+
 test('a squad smaller than the field puts everyone on for the whole match', () => {
   const cfg = cfgOf({ onField: 7 });
   const r = playOut(team(5), cfg);
@@ -177,6 +261,23 @@ test('exactly enough players means no substitutions at all', () => {
   const { proj } = playOut(team(4), cfg);
   const first = proj.stints[0].field.join();
   for (const s of proj.stints) eq(s.field.join(), first, 'lineup should never change');
+});
+
+test('at a break the plan starts from the next period, not the one just played', () => {
+  const cfg = cfgOf({ periods: 2, periodMin: 10, stintMin: 5 });
+  const roster = team(8);
+  const order = (id) => roster.findIndex(p => p.id === id);
+  const g = gameOf(roster, cfg);
+  g.state = 'break'; g.period = 1; g.stint = 1;
+  g.clockMs = 10 * MIN; g.segStart = 10 * MIN;
+  g.field = ['p0', 'p1', 'p2', 'p3'];
+  ['p0', 'p1', 'p2', 'p3'].forEach(id => { g.played[id] = 10 * MIN; });
+
+  const proj = L.project(g, cfg, roster, order);
+  eq(proj.stints.length, 2, 'only the second half remains');
+  assert(proj.stints.every(s => s.period === 2),
+    'a stint from the half just finished was replayed: ' +
+    JSON.stringify(proj.stints.map(s => 'P' + s.period + 'S' + s.stint)));
 });
 
 /* --------------------------- self-correction ----------------------- */

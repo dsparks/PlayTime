@@ -789,6 +789,61 @@ test('the chart shrinks as the game goes, covering only what is left', () => {
   app.render();
 });
 
+/* ---------------------------- the sub board -------------------------- */
+test('a position change rides on the name instead of taking its own row', () => {
+  const S = app.S;
+  S.game = app.newGame(S.lastSquad.slice());
+  app.startClock();
+  const g = S.game;
+  const pg = S.cfg.positions[0];
+  const court = app.onCourt(g);
+  const holder = g.posOf[pg.id];
+  const bench = g.squad.filter(id => court.indexOf(id) < 0);
+
+  // the point guard comes off; somebody from the bench takes the point
+  g.pending = {
+    posOf: { [pg.id]: bench[0] },
+    field: court.filter(id => id !== holder).slice(0, S.cfg.onField - 1),
+    out: [holder],
+    in: [bench[0]],
+    roleMoves: [{ id: pg.id, name: pg.name, tag: pg.tag, from: holder, to: bench[0] }],
+  };
+  app.render();
+
+  eq(byClass('role-moves', appEl).length, 0, 'the separate role row is still being drawn');
+  const names = byClass('col-names', appEl);
+  eq(names.length, 2, 'expected a coming-off and a going-on column');
+  const both = names.map(n => screenText(n)).join(' | ');
+  const tag = '(' + pg.tag + ')';
+  eq(both.split(tag).length - 1, 2, 'the tag should appear once per column: ' + both);
+  assert(screenText(names[0]).includes(nameOf(holder)) && screenText(names[0]).includes(tag),
+    'the departing point guard is not tagged: ' + screenText(names[0]));
+  assert(screenText(names[1]).includes(nameOf(bench[0])) && screenText(names[1]).includes(tag),
+    'the arriving point guard is not tagged: ' + screenText(names[1]));
+});
+
+test('a handover between two players who both stay on still gets reported', () => {
+  const S = app.S;
+  const g = S.game;
+  const pg = S.cfg.positions[0];
+  const court = app.onCourt(g);
+  // nobody leaves the court, so neither name appears in either column
+  g.pending = {
+    posOf: { [pg.id]: court[1] },
+    field: court.filter(id => id !== court[1]),
+    out: [], in: [],
+    roleMoves: [{ id: pg.id, name: pg.name, tag: pg.tag, from: court[0], to: court[1] }],
+  };
+  app.render();
+  eq(byClass('role-moves', appEl).length, 1,
+    'a handover with nowhere to hang the tag went unreported');
+  const line = screenText(byClass('role-moves', appEl)[0]);
+  assert(line.includes(nameOf(court[0])) && line.includes(nameOf(court[1])),
+    'the handover line does not name both players: ' + line);
+  S.game = null;
+  app.render();
+});
+
 /* ------------------------------- skins ------------------------------ */
 const PALETTE = [
   'ground', 'raised', 'sunk', 'line', 'line-hard', 'ink', 'ink-2', 'ink-3',

@@ -236,9 +236,16 @@ the rule that a substitution alert never stops the clock. All of it is
 described in the [football app's README](../README.md) and works the
 same way here, with *pitch* reading *court* and *match* reading *game*.
 
-Designated positions are violet, as the keeper was, because a role
-changing hands is a different kind of fact from a substitution and
-belongs on its own line rather than in the off/on columns.
+Designated positions are violet, as the keeper was. On the substitution
+board a position rides on the name it belongs to — **MAYA (PG)** in the
+coming-off column, **JONAH (PG)** in the going-on one — rather than
+taking a row of its own. The board must never be the reason the dock
+falls off a small screen, and a whole extra row to say one word was not
+worth it.
+
+The one case that still needs a line is a position changing hands
+between two children who are both staying on the court: neither appears
+in either column, so there is nowhere to hang the tag.
 
 ## Tests
 

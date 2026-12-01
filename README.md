@@ -7,6 +7,13 @@ Open `index.html`. That is the whole app: one file, no build, no accounts,
 nothing to install. State lives in the browser, so the phone that ran last
 week's match already knows the team.
 
+> **Playing basketball?** There is a sibling app in
+> [`basketball/`](basketball/) — the same fairness engine with a single
+> running clock, one/two/three-point scoring, coach-defined positions in
+> place of the keeper, and a season that remembers points and minutes.
+> It keeps its own storage, so the two never tread on each other.
+> See [basketball/README.md](basketball/README.md).
+
 ## What it is for
 
 Standing on a touchline, in the sun, with eight five-year-olds and a
@@ -114,9 +121,11 @@ game is running, so the plan cannot shift under your feet.
 ## Tests
 
 ```
-node test/logic.test.mjs    # the rotation planner
-node test/smoke.test.mjs    # every screen and transition, against a DOM stub
+node test/logic.test.mjs              # the rotation planner
+node test/smoke.test.mjs              # every screen and transition, against a DOM stub
+node test/basketball.logic.test.mjs   # the basketball planner, with positions
+node test/basketball.smoke.test.mjs   # a whole basketball game, and the season
 ```
 
-Both lift their code straight out of `index.html`, so they cannot drift
-from what ships.
+Each pair lifts its code straight out of the app file it tests, so they
+cannot drift from what ships.

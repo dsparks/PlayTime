@@ -1,0 +1,3625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#12100d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="description" content="Fair substitution rotations, position handling and season scoring for youth basketball coaches.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>PlayTime Hoops</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312100d'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffa03d' stroke-width='2.4'/%3E%3Cpath d='M16 7v18M7.4 16h17.2M9.8 9.8c3.6 3.6 3.6 8.8 0 12.4M22.2 9.8c-3.6 3.6-3.6 8.8 0 12.4' fill='none' stroke='%23ffa03d' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   PlayTime Hoops — "Hardwood"
+   Neutrals warmed toward a gym floor; ON/OFF on the teal-orange
+   axis (the one pairing that survives red-green colour blindness);
+   designated positions in violet, because a role is a different
+   kind of fact from a substitution.
+   One typeface, Archivo variable, worked across its width axis:
+   wide tiny caps for labels, wide huge figures for time and
+   points, condensed heavy for the names of actual children.
+   ============================================================ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Daylight — this is a sunlight mode, not a decorative light mode.
+     Maximum contrast, solid fills, no washed-out tints. */
+  --ground:      #ffffff;
+  --raised:      #f6f3ee;
+  --sunk:        #ebe6dd;
+  --line:        #d7cfc2;
+  --line-hard:   #a89b88;
+  --ink:         #14100a;
+  --ink-2:       #4b4337;
+  --ink-3:       #7a7163;
+
+  --on:          #00654f;
+  --on-fill:     #00876b;
+  --on-ink:      #ffffff;
+  --on-soft:     #d8f2ea;
+
+  --off:         #82430b;
+  --off-fill:    #b8560a;
+  --off-ink:     #ffffff;
+  --off-soft:    #fbe8d6;
+
+  --role:          #55299f;
+  --role-fill:     #7040d8;
+  --role-ink:      #ffffff;
+  --role-soft:     #ebe2ff;
+
+  --alert:       #9e1329;
+  --alert-fill:  #cc2340;
+  --alert-ink:   #ffffff;
+  --alert-soft:  #fce2e6;
+
+  --shadow-1: 0 1px 2px rgba(20,16,10,.10);
+  --shadow-2: 0 2px 4px rgba(20,16,10,.08), 0 12px 28px -14px rgba(20,16,10,.30);
+  --sheet-shadow: 0 -8px 40px -8px rgba(20,16,10,.28);
+
+  --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --tap: 52px;
+  --pad: 14px;
+}
+
+/* Night */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground:    #12100d;
+    --raised:    #1e1a15;
+    --sunk:      #181410;
+    --line:      #332c23;
+    --line-hard: #55493a;
+    --ink:       #f6f1e9;
+    --ink-2:     #b3a692;
+    --ink-3:     #867a69;
+
+    --on:        #2fe3ac;
+    --on-fill:   #2fe3ac;
+    --on-ink:    #032018;
+    --on-soft:   rgba(47,227,172,.14);
+
+    --off:       #ffa03d;
+    --off-fill:  #ffa03d;
+    --off-ink:   #2a1600;
+    --off-soft:  rgba(255,160,61,.14);
+
+    --role:        #b98bff;
+    --role-fill:   #b98bff;
+    --role-ink:    #1b0b38;
+    --role-soft:   rgba(185,139,255,.16);
+
+    --alert:     #ff6377;
+    --alert-fill:#ff6377;
+    --alert-ink: #2b0008;
+    --alert-soft:rgba(255,99,119,.16);
+
+    --shadow-1: 0 1px 2px rgba(0,0,0,.5);
+    --shadow-2: 0 2px 6px rgba(0,0,0,.4), 0 16px 32px -16px rgba(0,0,0,.7);
+    --sheet-shadow: 0 -8px 40px -8px rgba(0,0,0,.7);
+  }
+}
+
+/* Explicit overrides must beat the media query in both directions. */
+:root[data-theme="night"] {
+  --ground:#12100d; --raised:#1e1a15; --sunk:#181410;
+  --line:#332c23; --line-hard:#55493a;
+  --ink:#f6f1e9; --ink-2:#b3a692; --ink-3:#867a69;
+  --on:#2fe3ac; --on-fill:#2fe3ac; --on-ink:#032018; --on-soft:rgba(47,227,172,.14);
+  --off:#ffa03d; --off-fill:#ffa03d; --off-ink:#2a1600; --off-soft:rgba(255,160,61,.14);
+  --role:#b98bff; --role-fill:#b98bff; --role-ink:#1b0b38; --role-soft:rgba(185,139,255,.16);
+  --alert:#ff6377; --alert-fill:#ff6377; --alert-ink:#2b0008; --alert-soft:rgba(255,99,119,.16);
+  --shadow-1:0 1px 2px rgba(0,0,0,.5);
+  --shadow-2:0 2px 6px rgba(0,0,0,.4), 0 16px 32px -16px rgba(0,0,0,.7);
+  --sheet-shadow:0 -8px 40px -8px rgba(0,0,0,.7);
+}
+:root[data-theme="day"] {
+  --ground:#ffffff; --raised:#f6f3ee; --sunk:#ebe6dd;
+  --line:#d7cfc2; --line-hard:#a89b88;
+  --ink:#14100a; --ink-2:#4b4337; --ink-3:#7a7163;
+  --on:#00654f; --on-fill:#00876b; --on-ink:#ffffff; --on-soft:#d8f2ea;
+  --off:#82430b; --off-fill:#b8560a; --off-ink:#ffffff; --off-soft:#fbe8d6;
+  --role:#55299f; --role-fill:#7040d8; --role-ink:#ffffff; --role-soft:#ebe2ff;
+  --alert:#9e1329; --alert-fill:#cc2340; --alert-ink:#ffffff; --alert-soft:#fce2e6;
+  --shadow-1:0 1px 2px rgba(20,16,10,.10);
+  --shadow-2:0 2px 4px rgba(20,16,10,.08), 0 12px 28px -14px rgba(20,16,10,.30);
+  --sheet-shadow:0 -8px 40px -8px rgba(20,16,10,.28);
+}
+
+/* ---- reset & base ---- */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin:0; padding:0; height:100%; }
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+input, textarea { -webkit-user-select: text; user-select: text; }
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--on-fill); outline-offset: 2px; border-radius: 4px; }
+
+/* ---- type roles, driven by Archivo's width axis ---- */
+.lbl {                                   /* equipment labels: tiny, wide, spaced */
+  font-size: 10.5px; font-weight: 650;
+  font-variation-settings: 'wdth' 118, 'wght' 650;
+  letter-spacing: .16em; text-transform: uppercase;
+  color: var(--ink-3);
+}
+.fig {                                   /* the instrument voice: time, scores */
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-variation-settings: 'wdth' 112, 'wght' 800;
+  letter-spacing: -.01em;
+}
+.nm {                                    /* the human voice: children's names */
+  font-weight: 750;
+  font-variation-settings: 'wdth' 92, 'wght' 750;
+  letter-spacing: -.005em;
+}
+
+/* ---- app frame ---- */
+#app {
+  height: 100dvh;
+  display: flex; flex-direction: column;
+  max-width: 620px; margin: 0 auto;
+}
+.scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 var(--pad) 12px; }
+
+/* ---- top rail ---- */
+.rail {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px var(--pad); min-height: 46px;
+  padding-top: calc(8px + env(safe-area-inset-top));
+  border-bottom: 1px solid var(--line);
+}
+.rail .grow { flex: 1; min-width: 0; }
+.rail-btn {
+  width: 40px; height: 40px; border-radius: var(--r-md);
+  display: grid; place-items: center; color: var(--ink-2);
+  font-size: 20px; line-height: 1;
+}
+.rail-btn:active { background: var(--sunk); }
+.wordmark {
+  display: flex; align-items: baseline; gap: 7px;
+  font-size: 17px; font-weight: 800;
+  font-variation-settings: 'wdth' 112, 'wght' 800;
+  letter-spacing: -.02em;
+}
+.wordmark i {
+  width: 9px; height: 16px; background: var(--on-fill);
+  transform: skewX(-13deg); display: inline-block; align-self: center;
+}
+
+/* period + clock cluster in the game rail */
+.rail-clock { display: flex; align-items: baseline; gap: 8px; }
+.period-chip {
+  font-size: 11px; font-weight: 750;
+  font-variation-settings: 'wdth' 118, 'wght' 750;
+  letter-spacing: .1em; padding: 3px 7px; border-radius: var(--r-sm);
+  background: var(--sunk); color: var(--ink-2);
+}
+.period-chip.live { background: var(--on-soft); color: var(--on); }
+.rail-time { font-size: 21px; }
+.rail-time.paused { color: var(--ink-3); }
+.rail-score {
+  display: flex; align-items: baseline; gap: 6px; font-size: 19px;
+  min-height: 40px; padding: 0 8px; border-radius: var(--r-md);
+}
+.rail-score:active { background: var(--sunk); }
+.rail-score .sep { color: var(--ink-3); font-weight: 500; }
+.rail-score .us { color: var(--on); }
+
+/* ---- progress: one segment per period, ticked at each sub ---- */
+.prog { display: flex; gap: 3px; padding: 0 var(--pad); margin-top: 8px; }
+.prog-seg {
+  flex: 1; height: 5px; border-radius: 3px; background: var(--sunk);
+  position: relative; overflow: hidden;
+}
+.prog-seg .fill { position: absolute; inset: 0 auto 0 0; background: var(--on-fill); }
+.prog-seg .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ground); opacity: .85; }
+
+/* ============ GAME SCREEN ============ */
+.match { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.match-body {
+  flex: 1; display: flex; flex-direction: column; gap: 12px;
+  padding: 12px var(--pad) 0; min-height: 0; overflow-y: auto;
+}
+
+/* hero countdown */
+.hero { text-align: center; padding: 4px 0 2px; }
+.hero .cd {
+  font-size: clamp(58px, 19vw, 104px); line-height: .88;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800; font-variation-settings: 'wdth' 108, 'wght' 800;
+  letter-spacing: -.03em;
+}
+.hero .cd.warn { color: var(--off); }
+.hero .sub { margin-top: 7px; }
+.clock-nudges {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  max-width: 360px; margin: 10px auto 0;
+}
+.clock-nudges .btn { min-height: 48px; font-size: 16px; }
+.hero.due .cd {
+  font-size: clamp(44px, 14vw, 76px);
+  color: var(--off);
+  animation: pulse 1.15s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .42 } }
+@media (prefers-reduced-motion: reduce) {
+  .hero.due .cd { animation: none; }
+}
+
+/* ---- the substitution board ---- */
+.board { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.board.solo { grid-template-columns: 1fr; }
+.col {
+  border: 2px solid var(--line); border-radius: var(--r-lg);
+  padding: 10px; min-height: 118px;
+  display: flex; flex-direction: column; gap: 8px;
+  background: var(--raised);
+}
+.col.out { border-color: var(--off); background: var(--off-soft); }
+.col.in  { border-color: var(--on);  background: var(--on-soft); }
+.col-head { display: flex; align-items: center; gap: 6px; }
+.col-head .arrow { font-size: 15px; line-height: 1; }
+.col.out .col-head, .col.out .arrow { color: var(--off); }
+.col.in  .col-head, .col.in  .arrow { color: var(--on); }
+.col-names { display: flex; flex-direction: column; gap: 5px; }
+.col-names .who {
+  font-size: clamp(19px, 5.6vw, 27px); line-height: 1.12;
+  font-weight: 750; font-variation-settings: 'wdth' 90, 'wght' 780;
+  overflow-wrap: anywhere;
+}
+.col.out .who { color: var(--off); }
+.col.in  .who { color: var(--on); }
+.col-empty { color: var(--ink-3); font-size: 14px; font-style: italic; }
+
+/* when the buzzer has gone the board goes solid — readable at arm's length */
+.due-state .col.out { background: var(--off-fill); border-color: var(--off-fill); }
+.due-state .col.out .who, .due-state .col.out .col-head, .due-state .col.out .arrow { color: var(--off-ink); }
+.due-state .col.in { background: var(--on-fill); border-color: var(--on-fill); }
+.due-state .col.in .who, .due-state .col.in .col-head, .due-state .col.in .arrow { color: var(--on-ink); }
+
+.role-swap {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 9px 11px; border-radius: var(--r-md);
+  background: var(--role-soft); color: var(--role);
+  font-size: 15px;
+}
+.role-swap .nm { font-size: 17px; }
+
+/* ---- on-court strip ---- */
+.strip { display: flex; flex-direction: column; gap: 7px; }
+.strip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: baseline; gap: 6px;
+  padding: 6px 10px; border-radius: var(--r-md);
+  background: var(--sunk); border: 1px solid transparent;
+  font-size: 15px; font-weight: 700;
+  font-variation-settings: 'wdth' 94, 'wght' 720;
+}
+.chip .t {
+  font-size: 11px; font-variant-numeric: tabular-nums;
+  font-variation-settings: 'wdth' 108, 'wght' 600;
+  color: var(--ink-3);
+}
+.chip.court { background: var(--on-soft); color: var(--on); }
+.chip.court .t { color: var(--on); opacity: .75; }
+.chip.role { background: var(--role-soft); color: var(--role); }
+.chip.role .t { color: var(--role); opacity: .75; }
+.chip.bench { background: var(--sunk); color: var(--ink-2); }
+.chip.gone { opacity: .45; text-decoration: line-through; }
+.chip.tapable:active { transform: scale(.96); }
+.chip.picked { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
+
+/* ---- dock: everything you press mid-game lives in the thumb zone ---- */
+.dock {
+  display: flex; gap: 8px; padding: 10px var(--pad);
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line); background: var(--ground);
+}
+.btn {
+  border-radius: var(--r-md); min-height: var(--tap);
+  padding: 0 16px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 15px; font-weight: 750;
+  font-variation-settings: 'wdth' 106, 'wght' 750;
+  letter-spacing: .04em; text-transform: uppercase;
+  background: var(--raised); border: 1.5px solid var(--line);
+  transition: transform .09s ease, background .12s ease;
+}
+.btn:active { transform: scale(.975); }
+.btn:disabled { opacity: .38; pointer-events: none; }
+.btn.grow { flex: 1; min-width: 0; }
+.btn.square { width: var(--tap); padding: 0; flex: none; font-size: 19px; }
+.btn.go     { background: var(--on-fill);  color: var(--on-ink);  border-color: var(--on-fill); }
+.btn.warn   { background: var(--off-fill); color: var(--off-ink); border-color: var(--off-fill); }
+.btn.danger { background: transparent; color: var(--alert); border-color: var(--alert); }
+.btn.quiet  { background: transparent; color: var(--ink-2); }
+.btn.big { min-height: 62px; font-size: 19px; letter-spacing: .06em; }
+.btn.tall { min-height: 58px; }
+
+/* ---- generic surfaces ---- */
+.card {
+  background: var(--raised); border: 1px solid var(--line);
+  border-radius: var(--r-lg); padding: var(--pad);
+}
+.card + .card { margin-top: 12px; }
+.sec { margin-top: 20px; }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
+.note { font-size: 13px; color: var(--ink-3); line-height: 1.5; }
+.hr { height: 1px; background: var(--line); margin: 14px 0; border: 0; }
+
+/* ---- roster tiles (attendance) ---- */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.tile {
+  min-height: 62px; border-radius: var(--r-md);
+  border: 2px solid var(--line); background: var(--raised);
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  padding: 8px 10px; gap: 2px; text-align: left;
+  color: var(--ink-3); transition: transform .09s ease;
+}
+.tile:active { transform: scale(.97); }
+.tile .who { font-size: 16px; font-weight: 750; font-variation-settings: 'wdth' 90, 'wght' 750; overflow-wrap: anywhere; }
+.tile .meta { font-size: 10.5px; font-variation-settings: 'wdth' 115, 'wght' 650; letter-spacing: .12em; text-transform: uppercase; }
+.tile.in { border-color: var(--on); background: var(--on-soft); color: var(--on); }
+.tile.in .meta { color: var(--on); opacity: .8; }
+.tile.role { border-color: var(--role); background: var(--role-soft); color: var(--role); }
+.tile.role .meta { color: var(--role); opacity: .85; }
+
+/* ---- stepper ---- */
+.steps { display: grid; gap: 8px; }
+.step { display: flex; align-items: center; gap: 10px; min-height: var(--tap); }
+.step .cap { flex: 1; min-width: 0; }
+.step .cap .t { font-size: 15px; font-weight: 700; font-variation-settings: 'wdth' 100, 'wght' 700; }
+.step .cap .s { font-size: 12px; color: var(--ink-3); }
+.step .ctl { display: flex; align-items: center; gap: 4px; }
+.step .ctl button {
+  width: 42px; height: 42px; border-radius: var(--r-sm);
+  background: var(--sunk); font-size: 20px; font-weight: 700;
+  display: grid; place-items: center;
+}
+.step .ctl button:active { background: var(--line); }
+.step .ctl .val {
+  min-width: 62px; text-align: center; font-size: 19px;
+  font-variant-numeric: tabular-nums; font-weight: 800;
+  font-variation-settings: 'wdth' 108, 'wght' 800;
+}
+/* A one-line door to somewhere else. Used for the things a coach sets
+   once a season, which do not deserve permanent screen space. */
+.linkrow {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: var(--tap); padding: 12px var(--pad); text-align: left;
+  background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-lg);
+}
+.linkrow:active { background: var(--sunk); }
+.linkrow .cap { flex: 1; min-width: 0; }
+.linkrow .cap .t { font-size: 15px; font-weight: 700; font-variation-settings: 'wdth' 100, 'wght' 700; }
+.linkrow .cap .s { font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.linkrow .chev { color: var(--ink-3); font-size: 22px; line-height: 1; }
+
+.segs { display: flex; gap: 4px; background: var(--sunk); padding: 4px; border-radius: var(--r-md); }
+.segs button {
+  flex: 1; min-height: 42px; border-radius: var(--r-sm);
+  font-size: 14px; font-weight: 700; font-variation-settings: 'wdth' 104, 'wght' 700;
+  color: var(--ink-3);
+}
+.segs button.on { background: var(--ground); color: var(--ink); box-shadow: var(--shadow-1); }
+
+.switch { display: flex; align-items: center; gap: 12px; min-height: var(--tap); }
+.switch .cap { flex: 1; }
+.switch .track {
+  width: 50px; height: 30px; border-radius: 999px; flex: none;
+  background: var(--sunk); border: 1px solid var(--line); position: relative;
+  transition: background .16s ease, border-color .16s ease;
+}
+.switch .track::after {
+  content: ''; position: absolute; top: 3px; left: 3px;
+  width: 22px; height: 22px; border-radius: 50%; background: var(--ink-3);
+  transition: transform .16s ease, background .16s ease;
+}
+.switch.on .track { background: var(--on-soft); border-color: var(--on); }
+.switch.on .track::after { transform: translateX(20px); background: var(--on-fill); }
+
+/* ---- minutes bars ---- */
+.bars { display: flex; flex-direction: column; gap: 7px; }
+.bar-row { display: grid; grid-template-columns: minmax(64px, 88px) 1fr auto; gap: 10px; align-items: center; }
+.bar-row .who { font-size: 14px; font-weight: 720; font-variation-settings: 'wdth' 90, 'wght' 720; overflow-wrap: anywhere; }
+.bar-track { height: 20px; border-radius: var(--r-sm); background: var(--sunk); overflow: hidden; display: flex; }
+.bar-fill { background: var(--on-fill); height: 100%; }
+.bar-fill.role { background: var(--role-fill); }
+.bar-row .t { font-size: 13px; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 108, 'wght' 700; min-width: 46px; text-align: right; }
+.bar-row.least .who { color: var(--on); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-3); }
+.legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+.rotation { display: flex; flex-direction: column; gap: 8px; }
+.rotation-row {
+  display: grid; grid-template-columns: 62px 1fr; gap: 10px; align-items: start;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.rotation-row:last-child { border-bottom: 0; }
+.rotation-time { color: var(--ink-3); font-size: 12px; padding-top: 3px; }
+.rotation-names { display: flex; flex-wrap: wrap; gap: 5px; }
+.rotation-names .chip { padding: 4px 8px; font-size: 13px; }
+
+/* ---- sheet ---- */
+/* Sheets sit above the half-time curtain — the curtain has a button that
+   opens one. */
+.veil {
+  position: fixed; inset: 0; background: rgba(14,11,7,.55);
+  display: flex; align-items: flex-end; justify-content: center; z-index: 80;
+  animation: fade .16s ease-out;
+}
+@keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+.sheet {
+  width: 100%; max-width: 620px; max-height: 88dvh;
+  background: var(--ground); border-radius: var(--r-lg) var(--r-lg) 0 0;
+  box-shadow: var(--sheet-shadow);
+  display: flex; flex-direction: column; overflow: hidden;
+  animation: rise .22s cubic-bezier(.2,.8,.3,1);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@keyframes rise { from { transform: translateY(14px); opacity: .6 } to { transform: none; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) {
+  .veil, .sheet { animation: none; }
+}
+.sheet-head { display: flex; align-items: center; gap: 10px; padding: 14px var(--pad) 10px; }
+.sheet-head h2 { margin: 0; font-size: 18px; font-weight: 800; font-variation-settings: 'wdth' 108, 'wght' 800; letter-spacing: -.01em; flex: 1; }
+.sheet-body { overflow-y: auto; padding: 0 var(--pad) 14px; }
+.sheet-foot { padding: 10px var(--pad) 14px; border-top: 1px solid var(--line); }
+.grabber { width: 36px; height: 4px; border-radius: 2px; background: var(--line-hard); margin: 8px auto 0; }
+
+/* ---- full-bleed break / full-time overlay ---- */
+.curtain {
+  position: fixed; inset: 0; z-index: 70; background: var(--ground);
+  display: flex; flex-direction: column;
+  padding: max(24px, env(safe-area-inset-top)) var(--pad) calc(16px + env(safe-area-inset-bottom));
+  animation: fade .18s ease-out;
+}
+.curtain .big-label { font-size: clamp(30px, 9vw, 46px); font-weight: 850; font-variation-settings: 'wdth' 116, 'wght' 850; letter-spacing: -.02em; line-height: 1; }
+.curtain .score-line { font-size: clamp(46px, 15vw, 78px); font-variant-numeric: tabular-nums; font-weight: 850; font-variation-settings: 'wdth' 112, 'wght' 850; line-height: 1; }
+
+/* ---- inputs ---- */
+.input {
+  width: 100%; min-height: var(--tap); padding: 12px 14px;
+  background: var(--sunk); border: 1.5px solid var(--line);
+  border-radius: var(--r-md); color: var(--ink);
+  font-family: var(--sans); font-size: 16px; font-weight: 650;
+}
+.input:focus { outline: none; border-color: var(--on-fill); }
+.row { display: flex; gap: 8px; }
+.row .input { flex: 1; }
+.audio-control { padding: 13px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--raised); }
+.audio-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.volume-range { width: 100%; height: 44px; margin: 4px 0 8px; accent-color: var(--on-fill); cursor: pointer; }
+.volume-range:disabled { opacity: .45; }
+
+/* ---- game menu: a list of verbs, one per line ---- */
+.menu { display: flex; flex-direction: column; gap: 8px; }
+
+/* ---- undo: always visible, always says what it will undo ---- */
+.undo-row { padding: 6px var(--pad) 0; display: flex; justify-content: center; }
+.undo-btn {
+  min-height: 36px; padding: 0 14px; border-radius: 999px;
+  font-size: 13px; font-weight: 750; letter-spacing: .02em;
+  color: var(--ink-2); background: var(--sunk);
+}
+.undo-btn:active { background: var(--line); }
+
+/* ---- set-the-clock ---- */
+.clock-range { width: 100%; height: 44px; margin: 0; accent-color: var(--on-fill); cursor: pointer; }
+.clock-ticks { margin: 0 8px; height: 6px; }
+.clock-ticks .tick { background: var(--line-hard); opacity: 1; }
+.row input[type="time"].input { flex: 0 0 auto; width: 128px; }
+
+/* ---- break timer: quiet until the break runs long ---- */
+.break-timer { text-align: right; flex: 0 0 auto; }
+.break-timer .fig { font-size: 30px; line-height: 1; margin-top: 4px; }
+.break-timer .break-warn { display: none; color: var(--off); font-weight: 700; margin-top: 4px; }
+.curtain.overlong .break-timer .fig { color: var(--off); animation: pulse 1.15s ease-in-out infinite; }
+.curtain.overlong .break-timer .break-warn { display: block; }
+.curtain.overlong .break-go { background: var(--off-fill); border-color: var(--off-fill); color: var(--off-ink); }
+@media (prefers-reduced-motion: reduce) { .curtain.overlong .break-timer .fig { animation: none; } }
+
+/* ---- toast ---- */
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(126px + env(safe-area-inset-bottom)); z-index: 90;
+  display: flex; align-items: center; gap: 12px;
+  background: var(--ink); color: var(--ground);
+  padding: 11px 14px; border-radius: var(--r-md);
+  font-size: 14px; font-weight: 700; box-shadow: var(--shadow-2);
+  max-width: calc(100% - 28px); animation: rise .18s ease-out;
+}
+.toast button { color: var(--on-fill); font-weight: 800; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; }
+
+.empty { text-align: center; color: var(--ink-3); font-size: 14px; padding: 22px 10px; line-height: 1.6; }
+
+/* Landscape: put the board beside the clock rather than under it. */
+@media (orientation: landscape) and (max-height: 520px) {
+  #app { max-width: none; }
+  .match-body { display: grid; grid-template-columns: minmax(190px, 34%) 1fr; align-items: start; gap: 14px; }
+  .hero { grid-column: 1; }
+  .board { grid-column: 2; }
+  .strip { grid-column: 1 / -1; }
+  .hero .cd { font-size: clamp(44px, 10vw, 72px); }
+}
+
+/* ============ BASKETBALL ADDITIONS ============ */
+
+/* the wordmark's ball, drawn rather than fetched */
+.wordmark i {
+  width: 17px; height: 17px; border-radius: 50%;
+  background: var(--off-fill); transform: none;
+  position: relative; flex: none; overflow: hidden;
+}
+.wordmark i::before, .wordmark i::after {
+  content: ''; position: absolute; border: 0 solid var(--ground);
+}
+.wordmark i::before {
+  inset: -3px 3px; border-radius: 50%; border-width: 0 1.4px;
+}
+.wordmark i::after {
+  left: -2px; right: -2px; top: 7.3px; border-top-width: 1.4px;
+}
+.wordmark .sub {
+  font-size: 9.5px; font-weight: 700;
+  font-variation-settings: 'wdth' 120, 'wght' 700;
+  letter-spacing: .17em; color: var(--ink-3); text-transform: uppercase;
+}
+
+/* ---- role tags: a designated position is a different kind of fact ---- */
+.rtag {
+  display: inline-flex; align-items: center; height: 19px; padding: 0 6px;
+  border-radius: 5px; background: var(--role-soft); color: var(--role);
+  font-size: 10.5px; font-weight: 750;
+  font-variation-settings: 'wdth' 116, 'wght' 750; letter-spacing: .09em;
+  text-transform: uppercase; flex: none;
+}
+.rtag.ghost { background: transparent; color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); }
+.tagrow { display: inline-flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.chip .rtag { margin-left: 2px; }
+
+/* role handoffs on the sub board */
+.role-swap { flex-wrap: wrap; }
+.role-moves { display: flex; flex-direction: column; gap: 8px; }
+
+/* ---- the shot-value selector: the first decision, and a big one ---- */
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.shot {
+  min-height: 72px; border-radius: var(--r-md);
+  border: 2px solid var(--line); background: var(--raised);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; color: var(--ink-3); transition: transform .09s ease;
+}
+.shot:active { transform: scale(.97); }
+.shot .v {
+  font-size: 29px; line-height: 1; font-variant-numeric: tabular-nums;
+  font-weight: 850; font-variation-settings: 'wdth' 110, 'wght' 850;
+}
+.shot .k {
+  font-size: 9.5px; font-weight: 700;
+  font-variation-settings: 'wdth' 118, 'wght' 700;
+  letter-spacing: .12em; text-transform: uppercase;
+}
+.shot.on { border-color: var(--on); background: var(--on-soft); color: var(--on); }
+
+/* ---- labelled input rows ---- */
+.fieldrow { display: flex; flex-direction: column; gap: 6px; }
+.fieldrow + .fieldrow { margin-top: 12px; }
+.fieldrow .input[type="date"] { font-variant-numeric: tabular-nums; }
+textarea.input { min-height: 78px; resize: vertical; line-height: 1.45; font-weight: 600; }
+
+/* ---- a warning that is advice, not an error ---- */
+.warnbox {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 11px 13px; border-radius: var(--r-md);
+  background: var(--off-soft); color: var(--off);
+  font-size: 13px; line-height: 1.5;
+}
+.warnbox b { font-weight: 800; }
+
+/* ---- season: leaders, table, game list ---- */
+.leaders { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; }
+.leader {
+  padding: 12px 13px; border-radius: var(--r-lg);
+  background: var(--raised); border: 1px solid var(--line);
+}
+.leader .k {
+  font-size: 10px; font-weight: 700;
+  font-variation-settings: 'wdth' 118, 'wght' 700;
+  letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3);
+}
+.leader .who {
+  font-size: 19px; margin-top: 5px; font-weight: 780;
+  font-variation-settings: 'wdth' 90, 'wght' 780; overflow-wrap: anywhere;
+}
+.leader .v {
+  font-size: 13px; color: var(--on); font-variant-numeric: tabular-nums;
+  font-weight: 750; margin-top: 2px;
+}
+
+/* the table scrolls inside itself; the page never scrolls sideways.
+   (No sticky header: an overflow-x container scrolls on both axes as far
+   as the spec is concerned, so a sticky thead would stick to a box that
+   never scrolls vertically — dead weight.) */
+.statwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad); }
+/* wide enough for the six standard columns on a 360px phone without
+   scrolling; a position column or two pushes it over and it scrolls */
+.stat-table { width: 100%; min-width: 300px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.stat-table th, .stat-table td { padding: 9px 5px; text-align: right; white-space: nowrap; }
+.stat-table th:first-child, .stat-table td:first-child { text-align: left; padding-left: 0; white-space: normal; }
+.stat-table th:last-child, .stat-table td:last-child { padding-right: 0; }
+.stat-table thead th {
+  background: var(--ground);
+  border-bottom: 1.5px solid var(--line-hard);
+  font-size: 10px; font-weight: 700; font-variation-settings: 'wdth' 118, 'wght' 700;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3);
+  padding: 0; height: 36px;
+}
+.stat-table thead th button {
+  width: 100%; height: 36px; padding: 0 6px; text-align: right;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
+}
+.stat-table thead th .h {
+  display: block; width: 100%; height: 36px; line-height: 36px;
+  padding: 0 6px; text-align: right;
+}
+.stat-table thead th:first-child button,
+.stat-table thead th:first-child .h { text-align: left; padding-left: 0; }
+.stat-table thead th.sorted { color: var(--on); }
+.stat-table tbody tr { border-bottom: 1px solid var(--line); }
+.stat-table tbody tr:last-child { border-bottom: 0; }
+.stat-table td { font-size: 14px; font-weight: 700; font-variation-settings: 'wdth' 104, 'wght' 700; }
+.stat-table td.name { font-weight: 750; font-variation-settings: 'wdth' 90, 'wght' 750; font-size: 15px; }
+.stat-table td.dim { color: var(--ink-3); font-weight: 600; }
+.stat-table tbody tr.top td.name { color: var(--on); }
+
+.pill {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 22px; height: 21px; padding: 0 6px; border-radius: 5px;
+  font-size: 11px; font-weight: 800; font-variation-settings: 'wdth' 112, 'wght' 800;
+  letter-spacing: .06em; flex: none;
+}
+.pill.win  { background: var(--on-soft);    color: var(--on); }
+.pill.loss { background: var(--alert-soft); color: var(--alert); }
+.pill.tie  { background: var(--sunk);       color: var(--ink-2); }
+
+.gamerow {
+  display: flex; align-items: center; gap: 11px; width: 100%;
+  min-height: 60px; padding: 11px 13px; text-align: left;
+  background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-lg);
+}
+.gamerow:active { background: var(--sunk); }
+.gamerow + .gamerow { margin-top: 7px; }
+.gamerow .cap { flex: 1; min-width: 0; }
+.gamerow .cap .t { font-size: 15px; font-weight: 750; font-variation-settings: 'wdth' 94, 'wght' 750; overflow-wrap: anywhere; }
+.gamerow .cap .s { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; margin-top: 1px; }
+.gamerow .sc { font-size: 17px; font-variant-numeric: tabular-nums; font-weight: 800; font-variation-settings: 'wdth' 108, 'wght' 800; }
+.gamerow .sc .them { color: var(--ink-3); font-weight: 650; }
+
+/* ---- the scoring ledger ---- */
+.ledger { display: flex; flex-direction: column; }
+.ledger-row {
+  display: grid; grid-template-columns: 30px 1fr auto auto; gap: 10px; align-items: center;
+  padding: 9px 0; border-bottom: 1px solid var(--line);
+}
+.ledger-row:last-child { border-bottom: 0; }
+.ledger-row .pts {
+  font-size: 16px; font-variant-numeric: tabular-nums; font-weight: 850;
+  font-variation-settings: 'wdth' 108, 'wght' 850; text-align: center; color: var(--on);
+}
+.ledger-row.them .pts { color: var(--ink-3); }
+.ledger-row .who { font-size: 15px; font-weight: 720; font-variation-settings: 'wdth' 92, 'wght' 720; overflow-wrap: anywhere; }
+.ledger-row.them .who { color: var(--ink-3); }
+.ledger-row .at { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+/* ---- season line on the team screen ---- */
+.seasonbar { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; padding: 12px 0 0; }
+.seasonbar .nm { font-size: 21px; font-variation-settings: 'wdth' 96, 'wght' 800; }
+
+/* ---- full time ---- */
+.ft-head { display: flex; align-items: flex-start; gap: 14px; }
+.ft-head .cap { flex: 1; min-width: 0; }
+.verdict { font-size: 13px; margin-top: 5px; font-weight: 700; }
+.verdict.win { color: var(--on); }
+.verdict.loss { color: var(--alert); }
+.verdict.tie { color: var(--ink-3); }
+
+/* ---- a big friendly nothing-here ---- */
+.empty-cta { text-align: center; padding: 26px 12px; }
+.empty-cta .nm { font-size: 18px; color: var(--ink); }
+.empty-cta .note { margin-top: 6px; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .shots { max-width: 420px; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="layer"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   PlayTime Hoops
+   A rotation clock for the coach who is also the scorer, the timekeeper
+   and the parent of one of the players.
+
+   Forked from PlayTime (soccer). Three things are genuinely different:
+   a game can be one unbroken running clock, baskets are worth one, two
+   or three, and the keeper has been generalised into any number of
+   named positions the coach cares to define.
+   ===================================================================== */
+
+/* ------------------------------ storage ---------------------------- */
+/* Its own key, so the soccer app sitting on the same origin neither
+   sees this nor is disturbed by it. */
+const KEY = 'playtime.bb.v1';
+
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+const pad2 = (n) => String(n).padStart(2, '0');
+function todayISO(d) {
+  const t = d || new Date();
+  return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate());
+}
+
+function defaults() {
+  return {
+    v: 1,
+    roster: [],          // { id, name, pos: { [positionId]: true } }
+    lastSquad: [],
+    season: { name: '' },
+    next: { date: todayISO(), opponent: '' },   // the game about to be played
+    cfg: {
+      periods: 1,        // 1 = one running clock, 2 = halves, 4 = quarters
+      periodMin: 30,
+      stintMin: 5,
+      onField: 5,
+      positions: [],     // { id, name, tag, every }
+      sound: true,
+      volume: 0.75,
+      haptics: true,
+      keepAlive: false,  // silent audio loop to keep the horn alive with the screen off
+      theme: 'auto',
+    },
+    game: null,
+    history: [],         // finished games, oldest first
+  };
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      const d = defaults();
+      const merged = Object.assign(d, s, {
+        cfg: Object.assign(d.cfg, s.cfg || {}),
+        season: Object.assign(d.season, s.season || {}),
+        next: Object.assign(d.next, s.next || {}),
+      });
+      if (!Array.isArray(merged.cfg.positions)) merged.cfg.positions = [];
+      if (!Array.isArray(merged.history)) merged.history = [];
+      merged.roster.forEach(p => { if (!p.pos) p.pos = {}; });
+      if (merged.game) {
+        if (!merged.game.hist) merged.game.hist = [];
+        if (!merged.game.posOf) merged.game.posOf = {};
+        if (!merged.game.roleMs) merged.game.roleMs = {};
+        if (!merged.game.scores) merged.game.scores = [];
+      }
+      return merged;
+    }
+  } catch (e) { /* fall through to a clean slate */ }
+  return defaults();
+}
+
+let S = load();
+let saveTimer = null;
+function save(now) {
+  clearTimeout(saveTimer);
+  const write = () => {
+    try {
+      syncClock();
+      S.savedAt = Date.now();
+      // undo history is deliberately not persisted — it is worth a dozen
+      // deep copies in memory, not in localStorage
+      localStorage.setItem(KEY, JSON.stringify(S, (k, v) => (k === 'hist' ? undefined : v)));
+    } catch (e) {}
+  };
+  if (now) write(); else saveTimer = setTimeout(write, 250);
+}
+
+/* ------------------------------ helpers ---------------------------- */
+const byId = (id) => S.roster.find(p => p.id === id);
+const nameOf = (id) => (byId(id) || {}).name || '—';
+/* Tie-break order. Within a game it is frozen per game so "shuffle"
+   can produce a different-but-equally-fair starting five without
+   reordering the coach's team list for ever. */
+function orderOf(id) {
+  const t = S.game && S.game.tieOrder;
+  if (t) { const i = t.indexOf(id); if (i >= 0) return i; }
+  const i = S.roster.findIndex(p => p.id === id);
+  return i < 0 ? 999 : i;
+}
+
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
+function mmss(ms) {
+  const t = Math.max(0, Math.round(ms / 1000));
+  return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+}
+function mins(ms) { return Math.round(ms / 60000); }
+function minsPrecise(ms) {
+  const t = Math.max(0, Math.round(ms / 1000));
+  return Math.floor(t / 60) + 'm ' + String(t % 60).padStart(2, '0') + 's';
+}
+/* One decimal, but never "12.0" when "12" will do. */
+function avg1(total, n) {
+  if (!n) return '—';
+  const v = total / n;
+  return (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '');
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function dateParts(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+function prettyDate(iso, withYear) {
+  const d = dateParts(iso);
+  if (!d) return String(iso || '');
+  const s = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+  return withYear ? s + ' ' + d.getFullYear() : s;
+}
+function shortDate(iso) {
+  const d = dateParts(iso);
+  return d ? d.getDate() + ' ' + MONTHS[d.getMonth()] : String(iso || '');
+}
+
+/* With one period there is no "half" to name, so the whole vocabulary
+   collapses to "the game" — and no break screen ever appears. */
+const periodWord = (total) => total === 1 ? 'game' : total === 4 ? 'quarter' : 'half';
+const periodName = (n, total) => total === 1 ? 'GAME' : total === 4 ? 'Q' + n : (n === 1 ? '1ST' : '2ND');
+const periodLong = (n, total) => total === 1
+  ? 'game'
+  : total === 4
+    ? ['1st quarter', '2nd quarter', '3rd quarter', '4th quarter'][n - 1]
+    : (n === 1 ? '1st half' : '2nd half');
+const BREAK_NAG_MS = 3 * 60000;   // a break longer than this is probably a forgotten restart
+const breakName = (n, total) => (total === 2 && n === 1) ? 'Half time' : 'End of ' + periodLong(n, total);
+
+/* ======================================================================
+   The rotation planner. Pure functions only — no DOM, no module state,
+   everything passed in. test/basketball.logic.test.mjs lifts the code
+   between these two markers straight out of this file and exercises it,
+   so the tests can never drift from what actually ships.
+   ====================================================================== */
+//#region logic
+
+function stintsPerPeriod(cfg) {
+  return Math.max(1, Math.round(cfg.periodMin / Math.max(0.5, cfg.stintMin)));
+}
+function stintMs(cfg) {
+  return (cfg.periodMin * 60000) / stintsPerPeriod(cfg);
+}
+function periodMs(cfg) {
+  return cfg.periodMin * 60000;
+}
+/* Boundary that ends the given shift index (0-based) within a period. */
+function boundaryMs(cfg, stint) {
+  return Math.min(periodMs(cfg), (stint + 1) * stintMs(cfg));
+}
+function globalStint(cfg, period, stint) {
+  return (period - 1) * stintsPerPeriod(cfg) + stint;
+}
+
+/* ---------------------------- positions ----------------------------
+   The soccer app had one hard-coded role: the keeper. Here a role is
+   just a named slot with a list of players allowed to fill it, and
+   there can be any number of them — or none at all, which is the
+   common case and costs nothing.
+
+   `posOf` maps position id to the player holding it. `field` holds the
+   players on the court who hold no position, so the two never overlap
+   and nobody can be counted twice.
+   ------------------------------------------------------------------- */
+
+function eligibleMap(cfg, roster) {
+  const m = {};
+  (cfg.positions || []).forEach(pos => {
+    m[pos.id] = roster.filter(p => p.pos && p.pos[pos.id]).map(p => p.id);
+  });
+  return m;
+}
+
+function holderIds(posOf) {
+  const out = [];
+  Object.keys(posOf || {}).forEach(k => {
+    const id = posOf[k];
+    if (id && out.indexOf(id) < 0) out.push(id);
+  });
+  return out;
+}
+
+/* Everyone on the court: position holders first, then the rest. */
+function onCourt(g) {
+  const held = holderIds(g.posOf);
+  return held.concat(g.field.filter(id => held.indexOf(id) < 0));
+}
+
+/* Which position, if any, this player is holding. */
+function roleOfPlayer(posOf, id) {
+  return Object.keys(posOf || {}).find(k => posOf[k] === id) || null;
+}
+
+function addRole(roleMs, posId, pid, ms) {
+  if (!pid || !posId) return;
+  if (!roleMs[posId]) roleMs[posId] = {};
+  roleMs[posId][pid] = (roleMs[posId][pid] || 0) + ms;
+}
+function cloneRoleMs(src) {
+  const out = {};
+  Object.keys(src || {}).forEach(k => { out[k] = Object.assign({}, src[k]); });
+  return out;
+}
+function roleMsOf(roleMs, posId, pid) {
+  const m = roleMs && roleMs[posId];
+  return (m && m[pid]) || 0;
+}
+/* How long this player has spent in any designated role. */
+function roleTotal(roleMs, pid) {
+  let t = 0;
+  Object.keys(roleMs || {}).forEach(k => { t += (roleMs[k][pid] || 0); });
+  return t;
+}
+
+/* Live playing time, including the shift in progress. */
+function playedNow(g, id) {
+  const live = (g.state === 'live' && onCourt(g).indexOf(id) >= 0) ? (g.clockMs - g.segStart) : 0;
+  return (g.played[id] || 0) + Math.max(0, live);
+}
+
+/* Who takes this position? Whoever has played least, because a shift in
+   a position is still a shift and equal minutes is the whole point of
+   the app; among equals, whoever has spent least time in this
+   particular role, so the job itself spreads too. */
+function pickHolder(posId, pool, ctx) {
+  return pool.slice().sort((a, b) =>
+    (ctx.fair[a] || 0) - (ctx.fair[b] || 0) ||
+    roleMsOf(ctx.roleMs, posId, a) - roleMsOf(ctx.roleMs, posId, b) ||
+    ctx.order(a) - ctx.order(b)
+  )[0] || null;
+}
+
+/* Everyone who is allowed to fill some position or other. */
+function positionEligible(eligible) {
+  const out = [];
+  Object.keys(eligible || {}).forEach(k => {
+    (eligible[k] || []).forEach(id => { if (out.indexOf(id) < 0) out.push(id); });
+  });
+  return out;
+}
+
+/* The whole fairness engine: put the N children who have played least on
+   the court. Ties break toward whoever is currently sitting, then toward
+   whoever has been sitting longest. Because the ones coming on are by
+   definition the least-played, they will not be picked to come straight
+   off again — the rule is self-stabilising, and it self-corrects after
+   any manual swap, late arrival or early departure. */
+function pickField(candidates, n, ctx) {
+  const on = ctx.onCourt;
+  const spec = ctx.posEligible || [];
+  return candidates.slice().sort((a, b) =>
+    (ctx.fair[a] || 0) - (ctx.fair[b] || 0) ||
+    // Among children who have played exactly the same, give the ordinary
+    // court slot to the one who is NOT wanted for a position. The point
+    // guards will be pulled on for the point soon enough; spending them
+    // here is what leaves somebody else short at the final buzzer.
+    (spec.indexOf(a) >= 0 ? 1 : 0) - (spec.indexOf(b) >= 0 ? 1 : 0) ||
+    (on.indexOf(a) >= 0 ? 1 : 0) - (on.indexOf(b) >= 0 ? 1 : 0) ||
+    (ctx.lastOff[a] || 0) - (ctx.lastOff[b] || 0) ||
+    ctx.order(a) - ctx.order(b)
+  ).slice(0, Math.max(0, n));
+}
+
+/* Fill every position for the coming shift.
+
+   Scarcest pool first. That ordering is the whole trick: if one child is
+   the only point guard and also one of three centres, taking positions
+   in the coach's listed order could hand them the centre job and leave
+   point guard unfillable. Dealing with the tightest constraint first
+   cannot make a later one worse. */
+function assignPositions(ctx, cfg, opts) {
+  const posOf = {};
+  const taken = [];
+  const list = (cfg.positions || []).map((pos, i) => ({
+    pos, i,
+    pool: (ctx.eligible[pos.id] || []).filter(id => ctx.avail.indexOf(id) >= 0),
+  })).filter(x => x.pool.length);
+
+  list.sort((a, b) => a.pool.length - b.pool.length || a.i - b.i);
+
+  let slots = Math.max(0, cfg.onField);
+  list.forEach(({ pos }) => {
+    if (slots <= 0) return;
+    const free = (ctx.eligible[pos.id] || [])
+      .filter(id => ctx.avail.indexOf(id) >= 0 && taken.indexOf(id) < 0);
+    if (!free.length) return;
+
+    // a position may be held for a block of shifts before it moves on
+    const every = Math.max(1, pos.every || 1);
+    const prev = (ctx.posOf || {})[pos.id] || null;
+    const sameBlock = opts.prevGlobal != null &&
+      Math.floor(opts.nextGlobal / every) === Math.floor(opts.prevGlobal / every);
+
+    let who;
+    if (sameBlock && prev && free.indexOf(prev) >= 0) {
+      who = prev;
+    } else {
+      // when the block is up, hand it to somebody else if anybody else can
+      const others = free.filter(id => id !== prev);
+      who = pickHolder(pos.id, others.length ? others : free, ctx);
+    }
+    if (!who) return;
+    posOf[pos.id] = who;
+    taken.push(who);
+    slots--;
+  });
+  return posOf;
+}
+
+/* Work out the lineup for the shift after the current one.
+   `ctx.fair` should already be projected forward to the boundary so the
+   answer does not wobble as the current shift ticks away. */
+function planNext(ctx, cfg, opts) {
+  const posOf = assignPositions(ctx, cfg, opts);
+  const held = holderIds(posOf);
+  const slots = Math.max(0, cfg.onField - held.length);
+  const candidates = ctx.avail.filter(id => held.indexOf(id) < 0);
+  const field = pickField(candidates, Math.min(slots, candidates.length), ctx);
+
+  const before = ctx.onCourt;
+  const after = held.concat(field);
+
+  // role handoffs, reported in the coach's own order
+  const roleMoves = (cfg.positions || []).map(pos => ({
+    id: pos.id,
+    name: pos.name,
+    tag: pos.tag,
+    from: (ctx.posOf || {})[pos.id] || null,
+    to: posOf[pos.id] || null,
+  })).filter(m => m.from !== m.to);
+
+  return {
+    posOf,
+    field: field.slice().sort((a, b) => ctx.order(a) - ctx.order(b)),
+    out: before.filter(p => after.indexOf(p) < 0).sort((a, b) => ctx.order(a) - ctx.order(b)),
+    in: after.filter(p => before.indexOf(p) < 0).sort((a, b) => ctx.order(a) - ctx.order(b)),
+    roleMoves,
+  };
+}
+
+/* Look the whole rest of the game forward, so the lineup screen can
+   promise everyone roughly equal minutes before a ball is tipped. */
+function project(g, cfg, roster, orderFn) {
+  const spp = stintsPerPeriod(cfg);
+  const sms = stintMs(cfg);
+  const order = orderFn || ((id) => { const i = roster.findIndex(p => p.id === id); return i < 0 ? 999 : i; });
+  const eligible = eligibleMap(cfg, roster);
+  const posEligible = positionEligible(eligible);
+  const avail = g.squad.filter(id => g.out.indexOf(id) < 0);
+
+  const sim = {
+    played: Object.assign({}, g.played),
+    roleMs: cloneRoleMs(g.roleMs),
+    lastOff: Object.assign({}, g.lastOff),
+    field: g.field.slice(),
+    posOf: Object.assign({}, g.posOf),
+  };
+  const stints = [];
+  let period = g.period;
+  let stint = g.stint;
+  let elapsedIntoStint = Math.max(0, g.clockMs - g.segStart);
+  let firstIsCurrent = g.state === 'live' || g.state === 'break';
+
+  // if the game has not started, seed shift 0 from the pending lineup
+  if (g.state === 'pre') {
+    const p0 = g.pending;
+    if (p0) { sim.field = p0.field.slice(); sim.posOf = Object.assign({}, p0.posOf); }
+    firstIsCurrent = true;
+    elapsedIntoStint = 0;
+  }
+
+  const total = cfg.periods * spp;
+  let guard = 0;
+  while (guard++ < 200) {
+    const gStint = globalStint(cfg, period, stint);
+    if (gStint >= total) break;
+
+    const dur = firstIsCurrent ? Math.max(0, sms - elapsedIntoStint) : sms;
+    firstIsCurrent = false;
+
+    const court = onCourt(sim);
+    court.forEach(id => { sim.played[id] = (sim.played[id] || 0) + dur; });
+    Object.keys(sim.posOf).forEach(k => addRole(sim.roleMs, k, sim.posOf[k], dur));
+
+    stints.push({ period, stint, posOf: Object.assign({}, sim.posOf), field: sim.field.slice() });
+
+    // advance
+    let nPeriod = period, nStint = stint + 1;
+    if (nStint >= spp) { nPeriod = period + 1; nStint = 0; }
+    if (globalStint(cfg, nPeriod, nStint) >= total) break;
+
+    const fair = {};
+    avail.forEach(id => { fair[id] = sim.played[id] || 0; });
+    const next = planNext({
+      avail, eligible, posEligible, posOf: sim.posOf, onCourt: court,
+      fair, roleMs: sim.roleMs, lastOff: sim.lastOff, order,
+    }, cfg, {
+      prevGlobal: gStint,
+      nextGlobal: globalStint(cfg, nPeriod, nStint),
+    });
+    next.out.forEach(id => { sim.lastOff[id] = gStint; });
+    sim.field = next.field; sim.posOf = next.posOf;
+    period = nPeriod; stint = nStint;
+  }
+
+  const totals = {};
+  avail.forEach(id => { totals[id] = sim.played[id] || 0; });
+  return { stints, totals, roleTotals: sim.roleMs };
+}
+
+//#endregion logic
+
+/* ------------------------- game construction ----------------------- */
+function newGame(squad) {
+  const g = {
+    id: uid(),
+    squad: squad.slice(),
+    out: [],
+    state: 'pre',
+    period: 1,
+    clockMs: 0,
+    running: false,
+    runFrom: null,
+    runBase: 0,
+    stint: 0,
+    segStart: 0,
+    field: [],
+    posOf: {},
+    played: {},
+    roleMs: {},
+    lastOff: {},
+    pending: null,
+    due: false,
+    warnedStint: null,
+    scores: [],
+    hist: [],
+    tieOrder: squad.slice(),
+    startedAt: Date.now(),
+    meta: {
+      season: (S.season.name || '').trim(),
+      date: S.next.date || todayISO(),
+      opponent: (S.next.opponent || '').trim(),
+      notes: '',
+    },
+  };
+  squad.forEach(id => { g.played[id] = 0; g.lastOff[id] = 0; });
+  g.pending = computePending(g, true);
+  return g;
+}
+
+function ctxFor(g, projectToBoundary) {
+  const avail = g.squad.filter(id => !g.out.includes(id));
+  const court = onCourt(g);
+  const remaining = projectToBoundary
+    ? Math.max(0, boundaryMs(S.cfg, g.stint) - Math.max(g.segStart, g.clockMs))
+    : 0;
+  const fair = {};
+  avail.forEach(id => {
+    fair[id] = playedNow(g, id) + (court.includes(id) ? remaining : 0);
+  });
+  const eligible = eligibleMap(S.cfg, S.roster);
+  return {
+    avail,
+    eligible,
+    posEligible: positionEligible(eligible),
+    posOf: g.posOf || {},
+    onCourt: court,
+    fair,
+    roleMs: g.roleMs,
+    lastOff: g.lastOff,
+    order: orderOf,
+  };
+}
+
+/* The starting five, or the lineup for the shift after this one. */
+function computePending(g, isStart) {
+  const spp = stintsPerPeriod(S.cfg);
+  if (isStart) {
+    const ctx = ctxFor(g, false);
+    ctx.onCourt = [];
+    ctx.posOf = {};
+    return planNext(ctx, S.cfg, { prevGlobal: null, nextGlobal: 0 });
+  }
+  let nPeriod = g.period, nStint = g.stint + 1;
+  if (nStint >= spp) { nPeriod += 1; nStint = 0; }
+  if (nPeriod > S.cfg.periods) return null;
+  return planNext(ctxFor(g, true), S.cfg, {
+    prevGlobal: globalStint(S.cfg, g.period, g.stint),
+    nextGlobal: globalStint(S.cfg, nPeriod, nStint),
+  });
+}
+
+/* Bank the time everyone on the court has just played. */
+function commit(g) {
+  const dt = Math.max(0, g.clockMs - g.segStart);
+  if (dt > 0) {
+    onCourt(g).forEach(id => { g.played[id] = (g.played[id] || 0) + dt; });
+    Object.keys(g.posOf || {}).forEach(k => addRole(g.roleMs, k, g.posOf[k], dt));
+  }
+  g.segStart = g.clockMs;
+}
+
+function snapshot(g, label) {
+  const rest = Object.assign({}, g);
+  delete rest.hist;
+  const snap = JSON.parse(JSON.stringify(rest));
+  snap.undoLabel = label || 'last change';
+  g.hist.push(snap);
+  if (g.hist.length > 12) g.hist.shift();
+}
+// What the Undo button would revert, in words.
+const undoLabel = (g) => g && g.hist.length ? g.hist[g.hist.length - 1].undoLabel : null;
+
+/* Undo rolls back the decision, not the clock. The game kept going while
+   the coach worked out that they had tapped the wrong name, so the time
+   since then belongs to whoever the undo puts back on the court. */
+function undo() {
+  const g = S.game;
+  if (!g || !g.hist.length) return false;
+  const h = g.hist.pop();
+  const label = h.undoLabel;
+  delete h.undoLabel;
+  const hist = g.hist;
+  // ...except when the decision *was* the clock: then the clock goes back.
+  const keepClock = h.period === g.period && label !== 'clock change';
+  const live = { clockMs: g.clockMs, running: g.running, runFrom: g.runFrom, runBase: g.runBase };
+  S.game = Object.assign(h, { hist });
+  if (keepClock) Object.assign(S.game, live);
+  if (S.game.running) { S.game.runFrom = Date.now(); S.game.runBase = S.game.clockMs; }
+  S.game.pending = computePending(S.game, S.game.state === 'pre');
+  save(); render();
+  return true;
+}
+
+/* --------------------------- clock control ------------------------- */
+function startClock() {
+  const g = S.game; if (!g) return;
+  if (g.state === 'pre') {
+    // put the starting five on the court
+    const p = g.pending || computePending(g, true);
+    g.field = p.field.slice();
+    g.posOf = Object.assign({}, p.posOf);
+    g.state = 'live'; g.segStart = 0;
+    g.pending = computePending(g, false);
+  }
+  g.running = true;
+  g.runFrom = Date.now();
+  g.runBase = g.clockMs;
+  lineupPick = null;
+  horn.unlock();
+  wake.on();
+  save(); render();
+}
+function pauseClock() {
+  const g = S.game; if (!g || !g.running) return;
+  syncClock();
+  g.running = false; g.runFrom = null;
+  wake.off();
+  save(); render();
+}
+function syncClock() {
+  const g = S.game;
+  if (!g || !g.running || g.runFrom == null) return;
+  g.clockMs = Math.min(periodMs(S.cfg), g.runBase + (Date.now() - g.runFrom));
+}
+/* Moving the clock says "this much game has actually happened". The
+   usual reason is a period that started without the clock running, and
+   the children on the court really did play those minutes — so they are
+   credited to whoever is out there now, and taken back off them if the
+   clock is rewound. The shift counter stays where the real subs happened. */
+function setClock(ms) {
+  const g = S.game; if (!g) return;
+  syncClock();
+  snapshot(g, 'clock change');
+  const next = clamp(ms, 0, periodMs(S.cfg));
+  g.clockMs = next;
+  g.segStart = Math.min(g.segStart, next);
+  g.runBase = g.clockMs; g.runFrom = Date.now();
+  g.due = false;
+  g.pending = computePending(g, false);
+  save(); render();
+}
+
+/* --------------------------- the sub loop -------------------------- */
+function raiseDue(endOfPeriod) {
+  const g = S.game;
+  g.due = true;
+  g.nagAt = Date.now();          // the last time we shouted about this
+  if (endOfPeriod) {
+    commit(g);
+    g.state = (g.period >= S.cfg.periods) ? 'ft' : 'break';
+    g.breakAt = Date.now();
+    g.running = false; g.runFrom = null; wake.off();
+    if (g.state === 'ft') { horn.fullTime(); buzz([220, 90, 220, 90, 420]); }
+    else { horn.periodEnd(); buzz([200, 100, 200, 100, 200]); }
+  } else {
+    horn.subDue(); buzz([180, 90, 180]);
+  }
+  save(); render();
+}
+
+/* Apply the lineup the coach has been looking at, and start the next shift. */
+function applySubs() {
+  const g = S.game; if (!g) return;
+  snapshot(g, 'subs');
+  commit(g);
+  const p = g.pending || computePending(g, false);
+  if (p) {
+    const before = onCourt(g);
+    g.field = p.field.slice();
+    g.posOf = Object.assign({}, p.posOf);
+    const after = onCourt(g);
+    before.forEach(id => { if (after.indexOf(id) < 0) g.lastOff[id] = globalStint(S.cfg, g.period, g.stint); });
+  }
+  g.stint = Math.min(g.stint + 1, stintsPerPeriod(S.cfg) - 1);
+  g.due = false;
+  g.pending = computePending(g, false);
+  g.warnedStint = null;
+  toast('Subs made', 'Undo', undo);
+  save(); render();
+}
+
+function startNextPeriod() {
+  const g = S.game; if (!g) return;
+  snapshot(g, 'period start');
+  commit(g);
+  const p = g.pending || computePending(g, false);
+  if (p) {
+    const before = onCourt(g);
+    g.field = p.field.slice();
+    g.posOf = Object.assign({}, p.posOf);
+    const after = onCourt(g);
+    before.forEach(id => { if (after.indexOf(id) < 0) g.lastOff[id] = globalStint(S.cfg, g.period, g.stint); });
+  }
+  g.period += 1;
+  g.stint = 0;
+  g.clockMs = 0; g.segStart = 0;
+  g.state = 'live'; g.due = false;
+  g.warnedStint = null;
+  g.running = true; g.runFrom = Date.now(); g.runBase = 0;
+  g.pending = computePending(g, false);
+  lineupPick = null;
+  wake.on(); horn.unlock();
+  save(); render();
+}
+
+function endGame() {
+  const g = S.game; if (!g) return;
+  syncClock(); commit(g);
+  g.state = 'ft'; g.running = false; g.runFrom = null; g.due = false;
+  wake.off(); save(); render();
+}
+
+/* A manual swap: two taps, then everything downstream is replanned from
+   the new truth. A position travels with the slot — tap the point guard
+   and a child on the bench and the bench player brings the ball up. The
+   coach is allowed to do that even with somebody the eligibility list
+   would not have picked; the planner takes the role back at the next
+   shift. */
+function swap(a, b) {
+  const g = S.game; if (!g) return;
+  const ra = roleOfPlayer(g.posOf, a);
+  const rb = roleOfPlayer(g.posOf, b);
+  const onF = (id) => g.field.includes(id);
+  // two on the bench, or two in the same plain court slot: nothing to swap
+  if (!ra && !rb && onF(a) === onF(b)) return;
+
+  snapshot(g, 'swap'); commit(g);
+  const gStint = globalStint(S.cfg, g.period, g.stint);
+
+  if (ra && rb) {
+    // two position holders trade jobs; nobody leaves the court
+    g.posOf[ra] = b; g.posOf[rb] = a;
+  } else if (ra || rb) {
+    const role = ra || rb;
+    const holder = ra ? a : b;
+    const other = ra ? b : a;
+    g.posOf[role] = other;
+    if (onF(other)) g.field = g.field.map(x => x === other ? holder : x);
+    else g.lastOff[holder] = gStint;     // the old holder goes to the bench
+  } else {
+    const onId = onF(a) ? a : b;
+    const offId = onF(a) ? b : a;
+    g.field = g.field.map(x => x === onId ? offId : x);
+    g.lastOff[onId] = gStint;
+  }
+  g.pending = computePending(g, false);
+  save(); render();
+}
+
+function setAvailable(id, available) {
+  const g = S.game; if (!g) return;
+  snapshot(g, available ? 'arrival' : 'departure'); commit(g);
+  if (available) {
+    g.out = g.out.filter(x => x !== id);
+    if (!g.squad.includes(id)) g.squad.push(id);
+    if (g.played[id] == null) { g.played[id] = 0; g.lastOff[id] = 0; }
+  } else {
+    if (!g.out.includes(id)) g.out.push(id);
+    g.field = g.field.filter(x => x !== id);
+    // a position left vacant is refilled from its own eligibility list
+    const role = roleOfPlayer(g.posOf, id);
+    if (role) {
+      delete g.posOf[role];
+      const ctx = ctxFor(g, false);
+      const held = holderIds(g.posOf);
+      const pool = (ctx.eligible[role] || [])
+        .filter(p => ctx.avail.includes(p) && held.indexOf(p) < 0);
+      const who = pickHolder(role, pool, ctx);
+      if (who) { g.posOf[role] = who; g.field = g.field.filter(x => x !== who); }
+    }
+    // backfill the empty shirt from the bench
+    const slots = Math.max(0, S.cfg.onField - holderIds(g.posOf).length);
+    if (g.field.length < slots) {
+      const ctx = ctxFor(g, false);
+      const court = onCourt(g);
+      const bench = ctx.avail.filter(x => court.indexOf(x) < 0);
+      g.field = g.field.concat(pickField(bench, slots - g.field.length, ctx));
+    }
+  }
+  g.pending = computePending(g, false);
+  save(); render();
+}
+
+/* Rearranging a lineup that has not taken the court yet (before tip-off,
+   or during a break). It edits the plan, not the game, so it is not
+   undoable and no minutes move. Returns true when something changed. */
+function pendingSwap(g, a, b) {
+  const p = g.pending; if (!p || a === b) return false;
+  const ra = roleOfPlayer(p.posOf, a);
+  const rb = roleOfPlayer(p.posOf, b);
+  const onF = (id) => p.field.includes(id);
+  if (!ra && !rb && onF(a) === onF(b)) return false;
+
+  if (ra && rb) {
+    p.posOf[ra] = b; p.posOf[rb] = a;
+  } else if (ra || rb) {
+    const role = ra || rb;
+    const holder = ra ? a : b;
+    const other = ra ? b : a;
+    p.posOf[role] = other;
+    if (onF(other)) p.field = p.field.map(x => x === other ? holder : x);
+  } else {
+    const onId = onF(a) ? a : b, offId = onF(a) ? b : a;
+    p.field = p.field.map(x => x === onId ? offId : x);
+  }
+
+  if (g.state === 'break') {
+    // keep the board honest about who actually moves at the restart
+    const now = onCourt(g);
+    const next = holderIds(p.posOf).concat(p.field);
+    p.out = now.filter(x => next.indexOf(x) < 0);
+    p.in = next.filter(x => now.indexOf(x) < 0);
+    p.roleMoves = (S.cfg.positions || []).map(pos => ({
+      id: pos.id, name: pos.name, tag: pos.tag,
+      from: (g.posOf || {})[pos.id] || null,
+      to: p.posOf[pos.id] || null,
+    })).filter(m => m.from !== m.to);
+  }
+  save();
+  return true;
+}
+
+/* ------------------------------ scoring ---------------------------- */
+/* One, two or three. The value is chosen first and remembered, because
+   a coach taking a free throw will usually be taking another. */
+let shotValue = 2;
+
+function addScore(us, pid, pts) {
+  const g = S.game; if (!g) return;
+  snapshot(g, 'basket');
+  g.scores.push({ id: uid(), us: !!us, pid: pid || null, pts: pts, period: g.period, ms: g.clockMs, at: Date.now() });
+  buzz(us ? [40, 60, 40] : [70]);
+  if (us) horn.basket(pts);
+  save(); render();
+  toast(
+    us ? (pid ? nameOf(pid) + ' +' + pts : 'Ours, +' + pts) : 'Against us, +' + pts,
+    'Undo', undo
+  );
+}
+function removeScore(id) {
+  const g = S.game; if (!g) return;
+  snapshot(g, 'basket removal');
+  g.scores = g.scores.filter(x => x.id !== id);
+  save(); render();
+}
+function score(g) {
+  return (g.scores || []).reduce((a, x) => {
+    if (x.us) a.us += x.pts; else a.them += x.pts;
+    return a;
+  }, { us: 0, them: 0 });
+}
+/* Points by player, for whoever we know scored them. */
+function pointsBy(g) {
+  const m = {};
+  (g.scores || []).forEach(x => { if (x.us && x.pid) m[x.pid] = (m[x.pid] || 0) + x.pts; });
+  return m;
+}
+
+/* ------------------------ the season ledger ------------------------ */
+/* A finished game is flattened and denormalised — names, not ids — so
+   that renaming a player, or clearing the roster in the summer, can
+   never corrupt what already happened. */
+function gameRecord(g) {
+  const sc = score(g);
+  const pts = pointsBy(g);
+  const positions = (S.cfg.positions || []).map(p => ({ id: p.id, name: p.name, tag: p.tag }));
+  return {
+    id: g.id || uid(),
+    season: (g.meta.season || '').trim(),
+    date: g.meta.date,
+    opponent: (g.meta.opponent || '').trim(),
+    notes: (g.meta.notes || '').trim(),
+    format: {
+      periods: S.cfg.periods, periodMin: S.cfg.periodMin,
+      stintMin: S.cfg.stintMin, onField: S.cfg.onField,
+    },
+    positions,
+    final: sc,
+    players: g.squad.map(id => ({
+      id,
+      name: nameOf(id),
+      pts: pts[id] || 0,
+      ms: playedNow(g, id),
+      roles: positions.reduce((acc, p) => {
+        const ms = roleMsOf(g.roleMs, p.id, id);
+        if (ms > 0) acc[p.id] = ms;
+        return acc;
+      }, {}),
+      left: g.out.includes(id),
+    })).sort((a, b) => b.pts - a.pts || b.ms - a.ms || a.name.localeCompare(b.name)),
+    scores: (g.scores || []).map(x => ({
+      id: x.id, us: x.us, pts: x.pts, period: x.period, ms: x.ms,
+      name: x.pid ? nameOf(x.pid) : null,
+    })),
+    savedAt: Date.now(),
+  };
+}
+
+function saveFinishedGame(g) {
+  const rec = gameRecord(g);
+  S.history = S.history.filter(r => r.id !== rec.id);
+  S.history.push(rec);
+  S.game = null;
+  // the next game is probably a week on from this one, against somebody else
+  S.next = { date: todayISO(), opponent: '' };
+  save(true);
+  return rec.id;
+}
+
+const resultOf = (rec) => rec.final.us > rec.final.them ? 'win' : rec.final.us < rec.final.them ? 'loss' : 'tie';
+
+function seasonNames() {
+  const names = [];
+  S.history.forEach(r => { if (names.indexOf(r.season) < 0) names.push(r.season); });
+  const cur = (S.season.name || '').trim();
+  if (names.indexOf(cur) < 0) names.unshift(cur);
+  return names;
+}
+function gamesIn(season) {
+  return S.history
+    .filter(r => r.season === season)
+    .slice()
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.savedAt - b.savedAt);
+}
+
+/* Season totals are keyed by name, not id. Names are unique within the
+   roster, and a coach who rebuilds the team list in March still expects
+   to see one row per child. */
+function seasonTotals(games) {
+  const rows = {};
+  games.forEach(rec => {
+    rec.players.forEach(p => {
+      const key = p.name.toLowerCase();
+      const r = rows[key] || (rows[key] = { name: p.name, games: 0, pts: 0, ms: 0, best: 0, roles: {} });
+      r.name = p.name;                  // the most recent spelling wins
+      r.games++;
+      r.pts += p.pts;
+      r.ms += p.ms;
+      if (p.pts > r.best) r.best = p.pts;
+      Object.keys(p.roles || {}).forEach(k => { r.roles[k] = (r.roles[k] || 0) + p.roles[k]; });
+    });
+  });
+  return Object.keys(rows).map(k => rows[k]);
+}
+
+function seasonRecord(games) {
+  return games.reduce((a, r) => {
+    const v = resultOf(r);
+    a[v]++; a.us += r.final.us; a.them += r.final.them;
+    return a;
+  }, { win: 0, loss: 0, tie: 0, us: 0, them: 0 });
+}
+
+/* ------------------------- sound & vibration ----------------------- */
+/* A sine chime does not survive a gym full of eight-year-olds. These
+   are square-wave blasts with a touch of detune for carry. */
+const horn = (() => {
+  let ctx = null;
+  const ac = () => {
+    if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  };
+  const blast = (freq, dur, at, vol) => {
+    const volume = clamp(Number(S.cfg.volume == null ? 0.75 : S.cfg.volume), 0, 1);
+    if (!S.cfg.sound || volume <= 0) return;
+    const c = ac(); if (!c) return;
+    const t0 = c.currentTime + at;
+    const gain = c.createGain();
+    gain.connect(c.destination);
+    gain.gain.setValueAtTime(0, t0);
+    gain.gain.linearRampToValueAtTime(vol * volume, t0 + 0.012);
+    gain.gain.setValueAtTime(vol * volume, t0 + dur - 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0005, t0 + dur);
+    [0, 3.5].forEach((detune, i) => {
+      const o = c.createOscillator();
+      o.type = i ? 'sawtooth' : 'square';
+      o.frequency.value = freq;
+      o.detune.value = detune;
+      o.connect(gain);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    });
+  };
+  return {
+    unlock() { ac(); },
+    subSoon() { blast(659, .16, 0, .26); blast(784, .20, .20, .26); },
+    subDue() { blast(494, .34, 0, .38); blast(370, .46, .40, .38); },
+    periodEnd() { blast(440, .28, 0, .4); blast(440, .28, .34, .4); blast(330, .7, .68, .4); },
+    fullTime() { [0, .26, .52].forEach(t => blast(392, .2, t, .4)); blast(262, 1.0, .82, .42); },
+    // a three deserves more than a one
+    basket(pts) {
+      const notes = pts >= 3 ? [523, 659, 784, 1047] : pts === 2 ? [523, 784] : [659];
+      notes.forEach((f, i) => blast(f, .15, i * .11, .3));
+    },
+  };
+})();
+
+function buzz(pattern) {
+  if (!S.cfg.haptics) return;
+  try { navigator.vibrate && navigator.vibrate(pattern); } catch (e) {}
+}
+
+const wake = (() => {
+  let lock = null;
+  return {
+    async on() {
+      try {
+        if ('wakeLock' in navigator) {
+          lock = await navigator.wakeLock.request('screen');
+          lock.addEventListener('release', () => { lock = null; });
+        }
+      } catch (e) { lock = null; }
+      keepAlive.sync();
+    },
+    off() { try { lock && lock.release(); } catch (e) {} lock = null; keepAlive.sync(); },
+    reacquire() { if (S.game && S.game.running) this.on(); },
+    held() { return !!lock; },
+  };
+})();
+
+/* Best-effort background audio. A silent looping track keeps the audio
+   session alive on some phones, so the horn can still sound with the
+   screen off. Off by default; honestly labelled in Setup. */
+const keepAlive = (() => {
+  let el = null;
+  const silentWav = () => {
+    const n = 8000, hdr = 44, buf = new Uint8Array(hdr + n);
+    const w32 = (o, v) => { for (let i = 0; i < 4; i++) buf[o + i] = (v >>> (8 * i)) & 255; };
+    const w16 = (o, v) => { buf[o] = v & 255; buf[o + 1] = (v >>> 8) & 255; };
+    const tag = (o, s) => { for (let i = 0; i < 4; i++) buf[o + i] = s.charCodeAt(i); };
+    tag(0, 'RIFF'); w32(4, 36 + n); tag(8, 'WAVE'); tag(12, 'fmt '); w32(16, 16); w16(20, 1); w16(22, 1);
+    w32(24, 8000); w32(28, 8000); w16(32, 1); w16(34, 8); tag(36, 'data'); w32(40, n);
+    buf.fill(128, hdr);
+    let s = ''; buf.forEach(b => { s += String.fromCharCode(b); });
+    return 'data:audio/wav;base64,' + btoa(s);
+  };
+  return {
+    sync() {
+      const want = !!(S.cfg.keepAlive && S.game && S.game.running && typeof Audio === 'function');
+      if (want && !el) {
+        try { el = new Audio(silentWav()); el.loop = true; el.volume = 0.01; el.play().catch(() => {}); } catch (e) { el = null; }
+      } else if (!want && el) {
+        try { el.pause(); } catch (e) {} el = null;
+      }
+    },
+  };
+})();
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    wake.reacquire();
+    // Whatever went off while the screen was dark, say so now.
+    const g = S.game;
+    if (g && g.due && g.state === 'live') { horn.subDue(); buzz([180, 90, 180]); g.nagAt = Date.now(); }
+    tick();
+  }
+  else save(true);
+});
+window.addEventListener('pagehide', () => save(true));
+
+/* --------------------------- tiny renderer -------------------------- */
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  if (props) for (const k in props) {
+    const v = props[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2).toLowerCase(), v);
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  const add = (c) => {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) return c.forEach(add);
+    el.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
+  };
+  kids.forEach(add);
+  return el;
+}
+const lbl = (t, cls) => h('div', { class: 'lbl' + (cls ? ' ' + cls : '') }, t);
+
+let overlay = null;      // { kind, ... }
+let toastState = null;
+let toastTimer = null;
+
+function toast(text, actionLabel, action) {
+  clearTimeout(toastTimer);
+  toastState = { text, actionLabel, action };
+  toastTimer = setTimeout(() => { toastState = null; paintLayer(); }, 4200);
+  paintLayer();
+}
+
+function open(kind, extra) { overlay = Object.assign({ kind }, extra || {}); paintLayer(); }
+function close() { overlay = null; panelSquad.pick = null; paintLayer(); }
+
+/* ---------------------------- position helpers ---------------------- */
+const positions = () => S.cfg.positions || [];
+const positionById = (id) => positions().find(p => p.id === id) || null;
+const positionTag = (id) => { const p = positionById(id); return p ? (p.tag || p.name.slice(0, 2).toUpperCase()) : ''; };
+const eligibleIds = (posId) => S.roster.filter(p => p.pos && p.pos[posId]).map(p => p.id);
+/* The positions a player is allowed to fill, in the coach's order. */
+const tagsForPlayer = (id) => positions().filter(p => { const r = byId(id); return r && r.pos && r.pos[p.id]; });
+/* A role chip, in the position's own violet. */
+const rtag = (posId, ghost) => h('span', { class: 'rtag' + (ghost ? ' ghost' : '') }, positionTag(posId));
+
+/* ============================== screens ============================ */
+/* Three top-level views when no game is running: the team sheet, the
+   season, and one game out of the season. A game in progress takes the
+   screen over completely. */
+let view = 'team';
+let viewSeason = null;
+let viewGameId = null;
+
+function go(v, extra) {
+  view = v;
+  if (extra && 'season' in extra) viewSeason = extra.season;
+  if (extra && 'gameId' in extra) viewGameId = extra.gameId;
+  overlay = null;
+  render();
+}
+
+function render() {
+  applyTheme();
+  const app = document.getElementById('app');
+  const g = S.game;
+  let node;
+  if (g && g.state === 'pre') node = screenLineup();
+  else if (g) node = screenGame();
+  else if (view === 'game') node = screenSavedGame();
+  else if (view === 'season') node = screenSeason();
+  else node = screenTeam();
+  app.replaceChildren(node);
+  paintLayer();
+  tick();
+}
+
+function applyTheme() {
+  const t = S.cfg.theme;
+  const root = document.documentElement;
+  if (t === 'auto') root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', t);
+}
+
+const wordmark = (sub) => h('div', { class: 'wordmark grow' },
+  h('i'), 'PlayTime', sub ? h('span', { class: 'sub' }, sub) : null);
+
+/* ------------------------- 1. team / squad ------------------------- */
+function screenTeam() {
+  const cfg = S.cfg;
+  const squad = new Set(S.lastSquad.filter(id => byId(id)));
+  const wrap = h('div', { class: 'match' });
+
+  wrap.append(h('div', { class: 'rail' },
+    wordmark('Hoops'),
+    h('button', { class: 'rail-btn', onclick: () => open('setup', { tab: 'game' }), 'aria-label': 'Setup' }, '⚙')
+  ));
+
+  const body = h('div', { class: 'scroll' });
+  wrap.append(body);
+
+  if (!S.roster.length) {
+    body.append(
+      h('div', { class: 'sec' },
+        h('div', { class: 'empty-cta' },
+          h('div', { class: 'nm' }, 'Add your team once.'),
+          h('div', { class: 'note' }, 'After that, every game starts with two taps: mark who turned up, tip off.')
+        ),
+        h('button', { class: 'btn go big grow', style: { width: '100%' }, onclick: () => open('setup', { tab: 'team' }) }, 'Add players')
+      )
+    );
+    return wrap;
+  }
+
+  // --- season line ---
+  const seasonName = (S.season.name || '').trim();
+  body.append(h('div', { class: 'seasonbar' },
+    h('button', {
+      class: 'nm', style: { textAlign: 'left', color: seasonName ? 'var(--ink)' : 'var(--ink-3)' },
+      onclick: () => open('setup', { tab: 'team' })
+    }, seasonName || 'Name this season'),
+    S.history.length ? h('div', { class: 'note' },
+      S.history.filter(r => r.season === seasonName).length + ' saved') : null
+  ));
+
+  // --- today's game ---
+  const dateIn = h('input', {
+    class: 'input', type: 'date', value: S.next.date || todayISO(), 'aria-label': 'Game date',
+    onchange: (e) => { S.next.date = e.target.value || todayISO(); save(); }
+  });
+  const oppIn = h('input', {
+    class: 'input', placeholder: 'Opponent (optional)', value: S.next.opponent || '',
+    autocapitalize: 'words', autocomplete: 'off', 'aria-label': 'Opponent',
+    oninput: (e) => { S.next.opponent = e.target.value; save(); }
+  });
+  body.append(h('div', { class: 'sec' },
+    h('div', { class: 'sec-head' }, lbl("Today's game")),
+    h('div', { class: 'row' }, dateIn, oppIn)
+  ));
+
+  // --- attendance ---
+  const count = () => S.lastSquad.filter(id => byId(id)).length;
+  const tiles = h('div', { class: 'tiles' },
+    S.roster.map(p => {
+      const inSquad = squad.has(p.id);
+      const tags = tagsForPlayer(p.id);
+      return h('button', {
+        class: 'tile' + (inSquad ? ' in' : ''),
+        'aria-pressed': inSquad ? 'true' : 'false',
+        onclick: () => {
+          if (squad.has(p.id)) squad.delete(p.id); else squad.add(p.id);
+          S.lastSquad = S.roster.filter(x => squad.has(x.id)).map(x => x.id);
+          save(); render();
+        }
+      },
+        h('div', { class: 'who' }, p.name),
+        h('div', { class: 'tagrow', style: { marginTop: '3px' } },
+          h('span', { class: 'meta' }, inSquad ? 'Here' : 'Not here'),
+          tags.map(t => rtag(t.id, !inSquad)))
+      );
+    })
+  );
+  body.append(h('div', { class: 'sec' },
+    h('div', { class: 'sec-head' }, lbl('Who turned up'), h('div', { class: 'note' }, count() + ' of ' + S.roster.length)),
+    tiles,
+    h('div', { class: 'row', style: { marginTop: '10px' } },
+      h('button', { class: 'btn quiet grow', onclick: () => { S.lastSquad = S.roster.map(p => p.id); save(); render(); } }, 'All here'),
+      h('button', { class: 'btn quiet grow', onclick: () => open('setup', { tab: 'team' }) }, 'Edit team')
+    )
+  ));
+
+  // --- the things set once a season, each on one line ---
+  const secs = Math.round(stintMs(cfg) / 1000);
+  const fmt = cfg.periods === 1
+    ? cfg.periodMin + ' min straight through'
+    : cfg.periods + ' × ' + cfg.periodMin + ' min';
+  const posCount = positions().length;
+  body.append(h('div', { class: 'sec', style: { display: 'flex', flexDirection: 'column', gap: '7px' } },
+    h('button', { class: 'linkrow', onclick: () => open('setup', { tab: 'game' }) },
+      h('div', { class: 'cap' },
+        h('div', { class: 't' }, 'Game format'),
+        h('div', { class: 's' },
+          fmt + ' · sub every ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') +
+          ' · ' + cfg.onField + ' on the court')),
+      h('span', { class: 'chev' }, '›')),
+    h('button', { class: 'linkrow', onclick: () => open('setup', { tab: 'positions' }) },
+      h('div', { class: 'cap' },
+        h('div', { class: 't' }, 'Positions'),
+        h('div', { class: 's' }, posCount
+          ? positions().map(p => p.name).join(' · ')
+          : 'None — everyone is just on the court')),
+      h('span', { class: 'chev' }, '›')),
+    h('button', { class: 'linkrow', onclick: () => go('season', { season: seasonName }) },
+      h('div', { class: 'cap' },
+        h('div', { class: 't' }, 'Season'),
+        h('div', { class: 's' }, S.history.length
+          ? S.history.length + ' game' + (S.history.length === 1 ? '' : 's') + ' saved · points and minutes'
+          : 'Nothing saved yet')),
+      h('span', { class: 'chev' }, '›'))
+  ));
+
+  // --- readiness ---
+  const avail = S.lastSquad.filter(id => byId(id));
+  const need = cfg.onField;
+  const ok = avail.length >= need;
+  const benchSize = Math.max(0, avail.length - need);
+  body.append(h('div', { class: 'note', style: { marginTop: '14px', textAlign: 'center' } },
+    ok
+      ? (benchSize === 0
+        ? 'Everyone plays the whole game — no subs needed.'
+        : benchSize + ' on the bench at a time · about ' + mins(estimateMinutes(avail.length, cfg)) + ' min each')
+      : 'You need at least ' + need + ' available to field ' + need + '.'
+  ));
+
+  wrap.append(h('div', { class: 'dock' },
+    h('button', {
+      class: 'btn go big grow', disabled: !ok,
+      onclick: () => { S.game = newGame(avail); save(); render(); }
+    }, 'Set the lineup')
+  ));
+  return wrap;
+}
+
+function estimateMinutes(nAvail, cfg) {
+  const total = cfg.periods * cfg.periodMin * 60000;
+  return total * Math.min(cfg.onField, nAvail) / Math.max(1, nAvail);
+}
+
+function stepper(title, subtitle, value, lo, hi, set, disabled) {
+  const apply = (d) => { if (disabled) return; set(clamp(value + d, lo, hi)); save(); render(); };
+  return h('div', { class: 'step', style: { opacity: disabled ? .45 : 1 } },
+    h('div', { class: 'cap' }, h('div', { class: 't' }, title), h('div', { class: 's' }, subtitle)),
+    h('div', { class: 'ctl' },
+      h('button', { onclick: () => apply(-1), disabled: !!disabled || value <= lo, 'aria-label': title + ' down' }, '−'),
+      h('div', { class: 'val fig' }, value),
+      h('button', { onclick: () => apply(1), disabled: !!disabled || value >= hi, 'aria-label': title + ' up' }, '+')
+    )
+  );
+}
+
+/* ---------------------------- 2. season ----------------------------- */
+let statSort = { key: 'pts', dir: -1 };
+
+function screenSeason() {
+  const names = seasonNames();
+  const season = viewSeason == null ? (S.season.name || '').trim() : viewSeason;
+  const games = gamesIn(season);
+  const rec = seasonRecord(games);
+  const rows = seasonTotals(games);
+  const wrap = h('div', { class: 'match' });
+
+  wrap.append(h('div', { class: 'rail' },
+    h('button', { class: 'rail-btn', onclick: () => go('team'), 'aria-label': 'Back to the team' }, '‹'),
+    h('div', { class: 'wordmark grow' }, season || 'This season'),
+    h('button', { class: 'rail-btn', onclick: () => open('setup', { tab: 'app' }), 'aria-label': 'Setup' }, '⚙')
+  ));
+
+  const body = h('div', { class: 'scroll' });
+  wrap.append(body);
+
+  if (names.length > 1) {
+    body.append(h('div', { class: 'segs', style: { marginTop: '12px' } },
+      names.map(n => h('button', {
+        class: n === season ? 'on' : '', onclick: () => go('season', { season: n })
+      }, n || 'Unnamed'))));
+  }
+
+  if (!games.length) {
+    body.append(h('div', { class: 'empty-cta' },
+      h('div', { class: 'nm' }, 'No games saved yet.'),
+      h('div', { class: 'note' },
+        'Play a game and tap ' + String.fromCharCode(8220) + 'Save to the season' + String.fromCharCode(8221) +
+        ' at the final buzzer. Points and minutes for every player end up here.')
+    ));
+    body.append(h('button', {
+      class: 'btn grow', style: { width: '100%' }, onclick: () => open('backup')
+    }, S.history.length ? 'Import a backup' : 'Restore from a backup'));
+    return wrap;
+  }
+
+  // --- the line that answers "how are we doing" ---
+  body.append(h('div', { class: 'sec' },
+    h('div', { class: 'score-line', style: { fontSize: '40px' } },
+      h('span', { style: { color: 'var(--on)' } }, rec.win), '–', rec.loss,
+      rec.tie ? h('span', null, '–', rec.tie) : null),
+    h('div', { class: 'note', style: { marginTop: '4px' } },
+      games.length + ' game' + (games.length === 1 ? '' : 's') + ' · ' +
+      avg1(rec.us, games.length) + ' scored, ' + avg1(rec.them, games.length) + ' allowed per game')
+  ));
+
+  // --- leaders ---
+  const topPts = rows.slice().sort((a, b) => b.pts - a.pts)[0];
+  const topMin = rows.slice().sort((a, b) => b.ms - a.ms)[0];
+  const topGame = rows.slice().sort((a, b) => b.best - a.best)[0];
+  if (topPts && topPts.pts > 0) {
+    body.append(h('div', { class: 'sec' }, lbl('Leading the season'),
+      h('div', { class: 'leaders', style: { marginTop: '8px' } },
+        h('div', { class: 'leader' }, h('div', { class: 'k' }, 'Points'),
+          h('div', { class: 'who' }, topPts.name),
+          h('div', { class: 'v' }, topPts.pts + ' · ' + avg1(topPts.pts, topPts.games) + ' a game')),
+        h('div', { class: 'leader' }, h('div', { class: 'k' }, 'Minutes'),
+          h('div', { class: 'who' }, topMin.name),
+          h('div', { class: 'v' }, mins(topMin.ms) + ' min · ' + avg1(mins(topMin.ms), topMin.games) + ' a game')),
+        topGame && topGame.best > 0 ? h('div', { class: 'leader' }, h('div', { class: 'k' }, 'Best game'),
+          h('div', { class: 'who' }, topGame.name),
+          h('div', { class: 'v' }, topGame.best + ' points')) : null
+      )));
+  }
+
+  // --- the table ---
+  body.append(h('div', { class: 'sec' }, lbl('Every player'),
+    h('div', { style: { marginTop: '8px' } }, statTable(rows, games))));
+
+  // --- the games ---
+  body.append(h('div', { class: 'sec' },
+    h('div', { class: 'sec-head' }, lbl('Game by game'), h('div', { class: 'note' }, 'Tap for the box score')),
+    games.slice().reverse().map(rec2 => gameRow(rec2))
+  ));
+
+  wrap.append(h('div', { class: 'dock' },
+    h('button', {
+      class: 'btn grow', onclick: () => copyText(seasonSummary(season, games, rows), 'Season copied')
+    }, 'Copy summary'),
+    h('button', { class: 'btn grow', onclick: () => open('backup') }, 'Backup')
+  ));
+  return wrap;
+}
+
+/* Columns: the ones a parent asks about, plus a column per position so
+   you can see who has actually been bringing the ball up. */
+function statTable(rows, games) {
+  const posCols = positions().filter(p => rows.some(r => (r.roles || {})[p.id]));
+  const cols = [
+    { key: 'name', t: 'Player', get: r => r.name, cell: r => h('td', { class: 'name' }, r.name) },
+    { key: 'games', t: 'G', get: r => r.games, cell: r => h('td', { class: 'dim' }, r.games) },
+    { key: 'pts', t: 'Pts', get: r => r.pts, cell: r => h('td', null, r.pts) },
+    { key: 'ppg', t: 'Ppg', get: r => r.games ? r.pts / r.games : 0, cell: r => h('td', null, avg1(r.pts, r.games)) },
+    { key: 'min', t: 'Min', get: r => r.ms, cell: r => h('td', { class: 'dim' }, mins(r.ms)) },
+    { key: 'mpg', t: 'Mpg', get: r => r.games ? r.ms / r.games : 0, cell: r => h('td', { class: 'dim' }, avg1(mins(r.ms), r.games)) },
+  ].concat(posCols.map(p => ({
+    key: 'pos:' + p.id, t: p.tag || p.name.slice(0, 2),
+    get: r => (r.roles || {})[p.id] || 0,
+    cell: r => h('td', { class: 'dim' }, (r.roles || {})[p.id] ? mins(r.roles[p.id]) : '—'),
+  })));
+
+  const col = cols.find(c => c.key === statSort.key) || cols[2];
+  const sorted = rows.slice().sort((a, b) => {
+    const av = col.get(a), bv = col.get(b);
+    const cmp = typeof av === 'string' ? av.localeCompare(bv) : av - bv;
+    return cmp * statSort.dir || a.name.localeCompare(b.name);
+  });
+  const best = cols.find(c => c.key === 'pts').get(sorted.slice().sort((a, b) => b.pts - a.pts)[0] || {}) || 0;
+
+  return h('div', { class: 'statwrap' },
+    h('table', { class: 'stat-table' },
+      h('thead', null, h('tr', null, cols.map(c => h('th', {
+        class: c.key === statSort.key ? 'sorted' : '',
+        'aria-sort': c.key === statSort.key ? (statSort.dir < 0 ? 'descending' : 'ascending') : 'none',
+      },
+        h('button', {
+          onclick: () => {
+            if (statSort.key === c.key) statSort.dir *= -1;
+            else statSort = { key: c.key, dir: c.key === 'name' ? 1 : -1 };
+            render();
+          }
+        }, c.t, c.key === statSort.key ? (statSort.dir < 0 ? ' ↓' : ' ↑') : '')
+      )))),
+      h('tbody', null, sorted.map(r => h('tr', { class: best > 0 && r.pts === best ? 'top' : '' },
+        cols.map(c => c.cell(r)))))
+    )
+  );
+}
+
+function gameRow(rec) {
+  const v = resultOf(rec);
+  return h('button', { class: 'gamerow', onclick: () => go('game', { gameId: rec.id }) },
+    h('span', { class: 'pill ' + v }, v === 'win' ? 'W' : v === 'loss' ? 'L' : 'T'),
+    h('div', { class: 'cap' },
+      h('div', { class: 't' }, rec.opponent || 'Game'),
+      h('div', { class: 's' }, prettyDate(rec.date))),
+    h('div', { class: 'sc' }, rec.final.us, h('span', { class: 'them' }, '–' + rec.final.them)),
+    h('span', { class: 'chev' }, '›')
+  );
+}
+
+/* ------------------------ 3. one saved game ------------------------ */
+function screenSavedGame() {
+  const rec = S.history.find(r => r.id === viewGameId);
+  if (!rec) { view = 'season'; return screenSeason(); }
+  const v = resultOf(rec);
+  const wrap = h('div', { class: 'match' });
+
+  wrap.append(h('div', { class: 'rail' },
+    h('button', { class: 'rail-btn', onclick: () => go('season', { season: rec.season }), 'aria-label': 'Back to the season' }, '‹'),
+    h('div', { class: 'wordmark grow' }, rec.opponent || 'Game'),
+    h('span', { class: 'pill ' + v }, v === 'win' ? 'WON' : v === 'loss' ? 'LOST' : 'TIED')
+  ));
+
+  const body = h('div', { class: 'scroll' });
+  wrap.append(body);
+
+  body.append(h('div', { class: 'sec' },
+    lbl(prettyDate(rec.date, true) + (rec.opponent ? ' · vs ' + rec.opponent : '')),
+    h('div', { class: 'score-line', style: { marginTop: '6px' } },
+      h('span', { style: { color: 'var(--on)' } }, rec.final.us), ' – ', rec.final.them),
+    h('div', { class: 'note', style: { marginTop: '4px' } },
+      rec.format.periods === 1
+        ? rec.format.periodMin + ' min running clock · subs every ' + rec.format.stintMin
+        : rec.format.periods + ' × ' + rec.format.periodMin + ' min · subs every ' + rec.format.stintMin)
+  ));
+
+  if (rec.notes) {
+    body.append(h('div', { class: 'card', style: { marginTop: '16px' } },
+      lbl('Notes'),
+      h('div', { style: { marginTop: '6px', fontSize: '15px', lineHeight: 1.5, whiteSpace: 'pre-wrap' } }, rec.notes)));
+  }
+
+  body.append(h('div', { class: 'sec' }, lbl('Box score'),
+    h('div', { style: { marginTop: '8px' } }, boxScore(rec))));
+
+  const ours = rec.scores.filter(x => x.us);
+  body.append(h('div', { class: 'sec' },
+    h('div', { class: 'sec-head' }, lbl('How it was scored'),
+      h('div', { class: 'note' }, ours.length + ' of ours')),
+    rec.scores.length ? ledger(rec.scores, rec.format.periods) : h('div', { class: 'empty' }, 'Nothing recorded.')
+  ));
+
+  body.append(h('div', { class: 'sec' },
+    h('button', {
+      class: 'btn danger', style: { width: '100%' },
+      onclick: () => {
+        if (!confirm('Delete this game from the season? Its points and minutes go with it.')) return;
+        S.history = S.history.filter(r => r.id !== rec.id);
+        save(true);
+        go('season', { season: rec.season });
+      }
+    }, 'Delete this game')
+  ));
+
+  wrap.append(h('div', { class: 'dock' },
+    h('button', { class: 'btn go grow', onclick: () => copyText(gameSummary(rec), 'Game copied') }, 'Copy summary')
+  ));
+  return wrap;
+}
+
+function boxScore(rec) {
+  const posCols = (rec.positions || []).filter(p => rec.players.some(pl => (pl.roles || {})[p.id]));
+  const maxPts = Math.max.apply(null, [0].concat(rec.players.map(p => p.pts)));
+  return h('div', { class: 'statwrap' },
+    h('table', { class: 'stat-table' },
+      h('thead', null, h('tr', null,
+        h('th', null, h('span', { class: 'h' }, 'Player')),
+        h('th', null, h('span', { class: 'h' }, 'Pts')),
+        h('th', null, h('span', { class: 'h' }, 'Min')),
+        posCols.map(p => h('th', null, h('span', { class: 'h' }, p.tag || p.name.slice(0, 2))))
+      )),
+      h('tbody', null, rec.players.map(p => h('tr', { class: maxPts > 0 && p.pts === maxPts ? 'top' : '' },
+        h('td', { class: 'name' }, p.name, p.left ? h('span', { class: 'rtag ghost', style: { marginLeft: '6px' } }, 'left') : null),
+        h('td', null, p.pts),
+        h('td', { class: 'dim' }, mins(p.ms)),
+        posCols.map(c => h('td', { class: 'dim' }, (p.roles || {})[c.id] ? mins(p.roles[c.id]) : '—'))
+      )))
+    )
+  );
+}
+
+function ledger(scores, periods) {
+  return h('div', { class: 'ledger' }, scores.slice().reverse().map(x =>
+    h('div', { class: 'ledger-row' + (x.us ? '' : ' them') },
+      h('div', { class: 'pts' }, '+' + x.pts),
+      h('div', { class: 'who' }, x.us ? (x.name || 'Ours') : 'Opponent'),
+      h('div', { class: 'at' }, (periods > 1 ? periodName(x.period, periods) + ' ' : '') + mmss(x.ms))
+    )));
+}
+
+/* ----------------------- summaries & backups ----------------------- */
+async function copyText(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg || 'Copied'); }
+  catch (e) { toast('Could not copy'); }
+}
+
+function gameSummary(rec) {
+  const lines = [];
+  const v = resultOf(rec);
+  lines.push(
+    (rec.season ? rec.season + ' · ' : '') + prettyDate(rec.date, true) +
+    (rec.opponent ? ' vs ' + rec.opponent : ''));
+  lines.push((v === 'win' ? 'Won ' : v === 'loss' ? 'Lost ' : 'Tied ') + rec.final.us + '–' + rec.final.them);
+  const scorers = rec.players.filter(p => p.pts > 0).map(p => p.name + ' ' + p.pts);
+  if (scorers.length) lines.push('Points: ' + scorers.join(', '));
+  lines.push('Minutes: ' + rec.players.slice()
+    .sort((a, b) => b.ms - a.ms).map(p => p.name + ' ' + mins(p.ms)).join(', '));
+  if (rec.notes) lines.push(rec.notes);
+  return lines.join('\n');
+}
+
+function seasonSummary(season, games, rows) {
+  const rec = seasonRecord(games);
+  const lines = [];
+  lines.push((season || 'Season') + ' — ' + rec.win + '-' + rec.loss + (rec.tie ? '-' + rec.tie : ''));
+  lines.push(games.length + ' games · ' + avg1(rec.us, games.length) + ' scored, ' + avg1(rec.them, games.length) + ' allowed per game');
+  lines.push('');
+  rows.slice().sort((a, b) => b.pts - a.pts || b.ms - a.ms).forEach(r => {
+    lines.push(r.name + ' — ' + r.pts + ' pts (' + avg1(r.pts, r.games) + '/g), ' +
+      mins(r.ms) + ' min in ' + r.games + ' game' + (r.games === 1 ? '' : 's'));
+  });
+  return lines.join('\n');
+}
+
+/* A phone can lose its localStorage to a browser clean-up, and a season
+   is worth more than that. The export is the whole thing — roster,
+   format, positions and every saved game — in one readable file. */
+function backupBlob() {
+  return JSON.stringify({
+    app: 'playtime-basketball', v: 1, exportedAt: new Date().toISOString(),
+    season: S.season, roster: S.roster, cfg: S.cfg, history: S.history,
+  }, null, 2);
+}
+
+function downloadBackup() {
+  try {
+    const name = 'playtime-' +
+      ((S.season.name || 'season').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'season') +
+      '-' + todayISO() + '.json';
+    const blob = new Blob([backupBlob()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = h('a', { href: url, download: name });
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+    toast('Backup saved');
+  } catch (e) { toast('Could not save the backup'); }
+}
+
+/* Importing merges by game id, so re-importing the same file twice is
+   harmless and two phones can be combined. */
+function importBackup(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { toast('That file is not a PlayTime backup'); return; }
+  if (!data || data.app !== 'playtime-basketball' || !Array.isArray(data.history)) {
+    toast('That file is not a PlayTime backup'); return;
+  }
+  const have = new Set(S.history.map(r => r.id));
+  let added = 0;
+  data.history.forEach(r => { if (r && r.id && !have.has(r.id)) { S.history.push(r); added++; } });
+  // an empty phone takes the roster and the format too
+  if (!S.roster.length && Array.isArray(data.roster) && data.roster.length) {
+    S.roster = data.roster;
+    if (data.cfg) S.cfg = Object.assign(S.cfg, data.cfg);
+    if (data.season) S.season = data.season;
+  }
+  save(true);
+  close();
+  render();
+  toast(added ? 'Added ' + added + ' game' + (added === 1 ? '' : 's') : 'Nothing new in that file');
+}
+
+/* --------------------------- 4. the lineup -------------------------- */
+function screenLineup() {
+  const g = S.game, cfg = S.cfg;
+  const p = g.pending || computePending(g, true);
+  const wrap = h('div', { class: 'match' });
+
+  wrap.append(h('div', { class: 'rail' },
+    h('button', { class: 'rail-btn', onclick: () => { S.game = null; save(); render(); }, 'aria-label': 'Back' }, '‹'),
+    h('div', { class: 'wordmark grow' }, 'Starting five'),
+    h('button', { class: 'rail-btn', onclick: () => open('setup', { tab: 'game' }), 'aria-label': 'Setup' }, '⚙')
+  ));
+
+  const body = h('div', { class: 'scroll' });
+  wrap.append(body);
+
+  const held = holderIds(p.posOf);
+  const bench = g.squad.filter(id => !p.field.includes(id) && held.indexOf(id) < 0);
+
+  body.append(h('div', { class: 'sec' },
+    h('div', { class: 'sec-head' }, lbl('On the court'),
+      h('div', { class: 'note' }, (p.field.length + held.length) + ' out')),
+    h('div', { class: 'strip-row' },
+      positions().map(pos => p.posOf[pos.id] ? pickChip(g, p.posOf[pos.id], 'role', pos.tag) : null),
+      p.field.map(id => pickChip(g, id, 'court'))
+    )
+  ));
+
+  // a position nobody available can fill is said out loud, not hidden
+  const unfilled = positions().filter(pos => !p.posOf[pos.id]);
+  if (unfilled.length) {
+    body.append(h('div', { class: 'warnbox', style: { marginTop: '10px' } },
+      h('span', null, '!'),
+      h('div', null,
+        h('b', null, unfilled.map(x => x.name).join(' and ')),
+        unfilled.length === 1 ? ' has nobody here who can fill it.' : ' have nobody here who can fill them.',
+        ' The slot becomes an ordinary one. Change who is allowed in Setup → Positions.')));
+  }
+
+  body.append(h('div', { class: 'sec' },
+    h('div', { class: 'sec-head' }, lbl('Starting on the bench'),
+      h('div', { class: 'note' }, lineupPick ? 'Now tap who swaps with them' : (bench.length ? 'Tap two names to swap them' : ''))),
+    bench.length
+      ? h('div', { class: 'strip-row' }, bench.map(id => pickChip(g, id, 'bench')))
+      : h('div', { class: 'note' }, 'Nobody — the whole squad starts.')
+  ));
+
+  // projection
+  const proj = project(g, cfg, S.roster, orderOf);
+  const entries = Object.entries(proj.totals).sort((a, b) => b[1] - a[1]);
+  if (entries.length) {
+    const max = entries[0][1] || 1;
+    const spread = entries.length > 1 ? entries[0][1] - entries[entries.length - 1][1] : 0;
+    body.append(h('div', { class: 'sec' },
+      h('div', { class: 'sec-head' }, lbl('If it all goes to plan'),
+        h('div', { class: 'note' }, spread < 30000 ? 'Even all round' : 'Within ' + Math.ceil(spread / 60000) + ' min')),
+      h('div', { class: 'bars' }, entries.map(([id, ms]) =>
+        barRow(id, ms, roleTotal(proj.roleTotals, id), max))),
+      positions().length ? roleLegend() : null
+    ));
+  }
+
+  body.append(h('div', { class: 'sec' },
+    h('div', { class: 'sec-head' }, lbl('Rotation preview')),
+    rotationPreview(g)
+  ));
+
+  wrap.append(h('div', { class: 'dock' },
+    h('button', {
+      class: 'btn square', 'aria-label': 'Shuffle the starters',
+      onclick: () => {
+        // reshuffle only the tie-break order, so a different — but equally
+        // fair — starting five comes up without touching the team list
+        const t = g.squad.slice();
+        for (let i = t.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [t[i], t[j]] = [t[j], t[i]];
+        }
+        g.tieOrder = t;
+        g.pending = computePending(g, true);
+        save(); render();
+      }
+    }, '⇄'),
+    h('button', { class: 'btn go big grow', onclick: startClock }, 'Tip off')
+  ));
+  return wrap;
+}
+
+/* A chip you can tap to rearrange a lineup that has not taken the court.
+   First tap picks, second tap swaps. Used before tip-off and at breaks. */
+let lineupPick = null;
+function pickChip(g, id, kind, tag) {
+  return h('button', {
+    class: 'chip tapable ' + kind + (lineupPick === id ? ' picked' : ''),
+    'aria-pressed': lineupPick === id ? 'true' : 'false',
+    onclick: () => {
+      if (!lineupPick) lineupPick = id;
+      else if (lineupPick === id) lineupPick = null;
+      else { pendingSwap(g, lineupPick, id); lineupPick = null; }
+      render();
+    }
+  }, nameOf(id), tag ? h('span', { class: 'rtag' }, tag) : null);
+}
+
+function chip(id, kind, tag) {
+  const g = S.game;
+  const t = g ? playedNow(g, id) : 0;
+  return h('span', { class: 'chip ' + kind },
+    nameOf(id),
+    tag ? h('span', { class: 'rtag' }, tag) : null,
+    g && g.state !== 'pre' ? h('span', { class: 't' }, mins(t) + 'm') : null
+  );
+}
+
+function barRow(id, ms, rolePart, max) {
+  const pct = (v) => (max ? (v / max) * 100 : 0);
+  const plain = Math.max(0, ms - rolePart);
+  return h('div', { class: 'bar-row' },
+    h('div', { class: 'who' }, nameOf(id)),
+    h('div', { class: 'bar-track' },
+      h('div', { class: 'bar-fill', style: { width: pct(plain) + '%' } }),
+      rolePart > 0 ? h('div', { class: 'bar-fill role', style: { width: pct(rolePart) + '%' } }) : null
+    ),
+    h('div', { class: 't' }, mins(ms) + 'm')
+  );
+}
+function roleLegend() {
+  const names = positions().map(p => p.name);
+  return h('div', { class: 'legend' },
+    h('span', null, h('i', { style: { background: 'var(--on-fill)' } }), 'On the court'),
+    h('span', null, h('i', { style: { background: 'var(--role-fill)' } }),
+      names.length === 1 ? names[0] : 'In a position')
+  );
+}
+
+/* ----------------------------- 5. game ------------------------------ */
+function screenGame() {
+  const g = S.game, cfg = S.cfg;
+  const sc = score(g);
+  const wrap = h('div', { class: 'match' + (g.due && g.state === 'live' ? ' due-state' : '') });
+
+  /* rail: period, the authoritative clock, the score */
+  wrap.append(h('div', { class: 'rail' },
+    h('button', { class: 'rail-btn', onclick: () => open('sheet', { tab: 'menu' }), 'aria-label': 'Game menu' }, '☰'),
+    h('button', { class: 'rail-clock grow', onclick: () => open('sheet', { tab: 'clock' }), 'aria-label': 'Game clock, tap to correct it' },
+      h('span', { class: 'period-chip' + (g.running ? ' live' : ''), id: 'period-chip' }, periodName(g.period, cfg.periods)),
+      h('span', { class: 'rail-time fig' + (g.running ? '' : ' paused'), id: 'rail-time' }, mmss(g.clockMs))
+    ),
+    h('button', {
+      class: 'rail-score', onclick: () => open('score'), 'aria-label': 'Score, tap to record a basket'
+    },
+      h('span', { class: 'fig us' }, sc.us), h('span', { class: 'sep' }, '–'), h('span', { class: 'fig' }, sc.them)
+    )
+  ));
+
+  /* progress: one bar per period, ticked at every planned sub */
+  const spp = stintsPerPeriod(cfg);
+  wrap.append(h('div', { class: 'prog' },
+    Array.from({ length: cfg.periods }, (_, i) => {
+      const n = i + 1;
+      const pct = n < g.period ? 100 : n > g.period ? 0 : (g.clockMs / periodMs(cfg)) * 100;
+      return h('div', { class: 'prog-seg' },
+        h('div', { class: 'fill', id: n === g.period ? 'prog-live' : null, style: { width: pct + '%' } }),
+        Array.from({ length: spp - 1 }, (_, k) =>
+          h('div', { class: 'tick', style: { left: ((k + 1) / spp) * 100 + '%' } }))
+      );
+    })
+  ));
+
+  const body = h('div', { class: 'match-body' });
+  wrap.append(body);
+
+  /* hero: the one number that tells the coach what to do next */
+  const bMs = boundaryMs(cfg, g.stint);
+  const left = Math.max(0, bMs - g.clockMs);
+  const overdue = Math.max(0, g.clockMs - bMs);
+  const isLast = g.stint >= spp - 1;
+  const endLabel = cfg.periods === 1 ? 'Final buzzer' : breakName(g.period, cfg.periods);
+  body.append(h('div', { class: 'hero' + (g.due ? ' due' : ''), id: 'hero' },
+    // only the label is announced — a countdown read out every second is
+    // useless to a screen reader
+    h('div', { class: 'lbl', 'aria-live': 'assertive' },
+      g.due ? (isLast ? endLabel : 'Sub them now')
+            : (isLast ? (cfg.periods === 1 ? 'Final buzzer in' : 'Break in') : 'Next sub in')),
+    h('div', {
+      class: 'cd fig' + (!g.due && left <= 30000 ? ' warn' : ''), id: 'hero-cd',
+      role: 'timer', 'aria-hidden': 'true'
+    }, g.due ? '+' + mmss(overdue) : mmss(left)),
+    h('div', { class: 'sub note', id: 'hero-sub' }, heroNote(g)),
+    h('div', { class: 'clock-nudges' },
+      h('button', { class: 'btn', onclick: () => nudgeClock(-10), 'aria-label': 'Move clock back 10 seconds' }, '-10s'),
+      h('button', { class: 'btn', onclick: () => nudgeClock(30), 'aria-label': 'Advance clock 30 seconds' }, '+30s'))
+  ));
+
+  /* the board */
+  body.append(boardEl(g));
+
+  /* who is out there, with their running totals */
+  const court = onCourt(g);
+  const bench = g.squad.filter(id => !g.out.includes(id) && court.indexOf(id) < 0);
+  body.append(h('div', { class: 'strip' },
+    h('div', null, lbl('On the court'),
+      h('div', { class: 'strip-row', style: { marginTop: '6px' } },
+        positions().map(pos => g.posOf[pos.id] ? chip(g.posOf[pos.id], 'role', pos.tag) : null),
+        g.field.map(id => chip(id, 'court'))
+      )
+    ),
+    bench.length ? h('div', null, lbl('Bench · least played first'),
+      h('div', { class: 'strip-row', style: { marginTop: '6px' } },
+        bench.slice().sort((a, b) => playedNow(g, a) - playedNow(g, b)).map(id => chip(id, 'bench'))
+      )
+    ) : null,
+    g.out.length ? h('div', null, lbl('Gone home'),
+      h('div', { class: 'strip-row', style: { marginTop: '6px' } }, g.out.map(id => chip(id, 'bench gone')))
+    ) : null
+  ));
+
+  /* dock — every in-game action within thumb reach */
+  const canSwap = !!(g.pending && (g.pending.out.length || g.pending.in.length || g.pending.roleMoves.length));
+  const primary = g.due
+    ? h('button', { class: 'btn warn big grow', onclick: applySubs },
+        g.running ? 'Subs made' : 'Done — play on')
+    : g.running
+      ? h('button', { class: 'btn go big grow', disabled: !canSwap, onclick: applySubs }, 'Sub now')
+      : h('button', { class: 'btn go big grow', onclick: startClock }, g.clockMs > 0 ? 'Resume' : 'Start clock');
+
+  const ul = undoLabel(g);
+  if (ul) wrap.append(h('div', { class: 'undo-row' },
+    h('button', { class: 'undo-btn', onclick: undo }, '↶ Undo ' + ul)));
+
+  wrap.append(h('div', { class: 'dock' },
+    h('button', {
+      class: 'btn square', 'aria-label': g.running ? 'Pause the clock' : 'Start the clock',
+      onclick: () => g.running ? pauseClock() : startClock()
+    }, g.running ? '❚❚' : '▶'),
+    primary,
+    h('button', { class: 'btn square', onclick: () => open('score'), 'aria-label': 'Record a basket' }, '🏀')
+  ));
+
+  return wrap;
+}
+
+function boardEl(g) {
+  const p = g.pending;
+  const moves = p ? p.roleMoves : [];
+
+  if (!p || (!p.out.length && !p.in.length && !moves.length)) {
+    return h('div', { class: 'board solo' },
+      h('div', { class: 'col' },
+        h('div', { class: 'col-head lbl' }, 'Next sub'),
+        h('div', { class: 'col-empty' },
+          g.squad.filter(id => !g.out.includes(id)).length <= S.cfg.onField
+            ? 'Full squad on — nobody to rotate.'
+            : 'No changes at the next shift.')
+      )
+    );
+  }
+
+  const col = (kind, arrow, label, ids) => h('div', { class: 'col ' + kind },
+    h('div', { class: 'col-head' }, h('span', { class: 'arrow' }, arrow), h('span', { class: 'lbl', style: { color: 'inherit' } }, label)),
+    ids.length
+      ? h('div', { class: 'col-names' }, ids.map(id => h('div', { class: 'who' }, nameOf(id))))
+      : h('div', { class: 'col-empty' }, '—')
+  );
+
+  const board = (p.out.length || p.in.length)
+    ? h('div', { class: 'board' },
+        col('out', '↓', 'Coming off', p.out),
+        col('in', '↑', 'Going on', p.in))
+    : null;
+
+  if (!moves.length) return board;
+
+  /* A role handing over is not a substitution — often nobody leaves the
+     court at all — so it gets its own line rather than a column. */
+  const roleBlock = h('div', { class: 'role-moves' }, moves.map(m =>
+    h('div', { class: 'role-swap' },
+      h('span', { class: 'lbl', style: { color: 'inherit' } }, m.name),
+      m.from ? h('span', { class: 'nm' }, nameOf(m.from)) : h('span', { class: 'col-empty' }, 'nobody'),
+      h('span', { class: 'arrow' }, '→'),
+      m.to ? h('span', { class: 'nm' }, nameOf(m.to)) : h('span', { class: 'col-empty' }, 'nobody')
+    )));
+
+  if (!board) return roleBlock;
+  return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } }, board, roleBlock);
+}
+
+function heroNote(g) {
+  const cfg = S.cfg;
+  let s = 'Shift ' + (g.stint + 1) + ' of ' + stintsPerPeriod(cfg);
+  if (cfg.periods > 1) s += ' · ' + periodLong(g.period, cfg.periods);
+  if (!g.running) s += ' · paused';
+  else if ('wakeLock' in navigator && !wake.held()) s += ' · screen may sleep';
+  return s;
+}
+
+function nudgeClock(sec) {
+  const g = S.game; if (!g) return;
+  syncClock();
+  setClock(g.clockMs + sec * 1000);
+}
+
+function rotationPreview(g) {
+  const proj = project(g, S.cfg, S.roster, orderOf);
+  if (!proj.stints.length) return h('div', { class: 'empty' }, 'No playing time remains.');
+  return h('div', { class: 'rotation' }, proj.stints.map((s, i) => {
+    const start = i === 0 ? g.clockMs : s.stint * stintMs(S.cfg);
+    return h('div', { class: 'rotation-row' },
+      h('div', { class: 'rotation-time fig' },
+        (S.cfg.periods > 1 ? periodName(s.period, S.cfg.periods) + ' ' : '') + mmss(start)),
+      h('div', { class: 'rotation-names' },
+        positions().map(pos => s.posOf[pos.id]
+          ? h('span', { class: 'chip role' }, nameOf(s.posOf[pos.id]), h('span', { class: 'rtag' }, pos.tag))
+          : null),
+        s.field.map(id => h('span', { class: 'chip court' }, nameOf(id))))
+    );
+  }));
+}
+
+/* ======================= overlays: sheets & curtains ================ */
+function paintLayer() {
+  const layer = document.getElementById('layer');
+  const kids = [];
+  const g = S.game;
+
+  if (g && g.state === 'break') kids.push(curtainBreak(g));
+  else if (g && g.state === 'ft') kids.push(curtainFullTime(g));
+
+  if (overlay) {
+    if (overlay.kind === 'sheet') kids.push(sheetGame(overlay.tab || 'minutes'));
+    else if (overlay.kind === 'score') kids.push(sheetScore());
+    else if (overlay.kind === 'setup') kids.push(sheetSetup(overlay.tab || 'game', overlay.posId));
+    else if (overlay.kind === 'backup') kids.push(sheetBackup());
+  }
+
+  if (toastState) {
+    kids.push(h('div', { class: 'toast' },
+      h('span', null, toastState.text),
+      toastState.action ? h('button', {
+        onclick: () => { const a = toastState.action; toastState = null; clearTimeout(toastTimer); a(); }
+      }, toastState.actionLabel) : null
+    ));
+  }
+  layer.replaceChildren(...kids);
+}
+
+function veil(inner) {
+  return h('div', { class: 'veil', onclick: (e) => { if (e.target.classList.contains('veil')) close(); } }, inner);
+}
+function sheet(title, bodyKids, footKids, onBack) {
+  return veil(h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
+    h('div', { class: 'grabber' }),
+    h('div', { class: 'sheet-head' },
+      onBack ? h('button', { class: 'rail-btn', onclick: onBack, 'aria-label': 'Back' }, '‹') : null,
+      h('h2', null, title),
+      h('button', { class: 'rail-btn', onclick: close, 'aria-label': 'Close' }, '✕')),
+    h('div', { class: 'sheet-body' }, bodyKids),
+    footKids ? h('div', { class: 'sheet-foot' }, footKids) : null
+  ));
+}
+
+/* --- game sheet: a menu of things you might need to do, each on its
+   own page. Verbs, not tabs — mid-game nobody wants to hunt. --- */
+const GAME_PAGES = {
+  clock:    ['Fix the clock',           'Set it exactly, or jump to a sub'],
+  scoring:  ['Scoring',                 'Record, review, or delete a basket'],
+  squad:    ['Swap two players now',    'Change who is on the court'],
+  roster:   ['Late arrival or gone home', 'Add or remove someone from today'],
+  minutes:  ['Minutes so far',          'Who has played what'],
+  rotation: ['Rotation plan',           'The shifts still to come'],
+  end:      ['End the game',            'Finish early, or abandon'],
+};
+function sheetGame(tab) {
+  const g = S.game;
+  const toMenu = () => open('sheet', { tab: 'menu' });
+  if (!tab || tab === 'menu' || !GAME_PAGES[tab]) {
+    const ul = undoLabel(g);
+    return sheet('Game', [
+      h('div', { class: 'menu' },
+        Object.entries(GAME_PAGES).map(([k, [t, s]]) => h('button', { class: 'linkrow', onclick: () => open('sheet', { tab: k }) },
+          h('div', { class: 'cap' }, h('div', { class: 't' }, t), h('div', { class: 's' }, s)),
+          h('span', { class: 'chev' }, '›'))),
+        h('button', { class: 'linkrow', onclick: () => open('setup', { tab: 'app' }) },
+          h('div', { class: 'cap' }, h('div', { class: 't' }, 'Setup'), h('div', { class: 's' }, 'Sound, screen, team')),
+          h('span', { class: 'chev' }, '›')))
+    ],
+      h('div', { class: 'row' },
+        h('button', { class: 'btn quiet grow', disabled: !ul, onclick: () => { close(); undo(); } }, ul ? 'Undo ' + ul : 'Nothing to undo'),
+        h('button', { class: 'btn grow', onclick: close }, 'Close')));
+  }
+
+  let panel;
+  if (tab === 'minutes') panel = panelMinutes(g);
+  else if (tab === 'rotation') panel = rotationPreview(g);
+  else if (tab === 'scoring') panel = panelScoring(g);
+  else if (tab === 'squad') panel = panelSquad(g);
+  else if (tab === 'roster') panel = panelRoster(g);
+  else if (tab === 'end') panel = panelEnd(g);
+  else panel = panelClock(g);
+
+  return sheet(GAME_PAGES[tab][0], [panel],
+    h('button', { class: 'btn grow', style: { width: '100%' }, onclick: close }, 'Done'),
+    toMenu);
+}
+
+function panelMinutes(g) {
+  const avail = g.squad.filter(id => !g.out.includes(id));
+  const rows = avail.map(id => [id, playedNow(g, id), roleTotal(g.roleMs, id)]).sort((a, b) => b[1] - a[1]);
+  if (!rows.length) return h('div', { class: 'empty' }, 'No players.');
+  const max = rows[0][1] || 1;
+  const spread = rows[0][1] - rows[rows.length - 1][1];
+  return h('div', null,
+    h('div', { class: 'note', style: { marginBottom: '10px' } },
+      rows.length < 2 ? '' :
+      spread < 60000
+        ? 'Everyone is within a minute of each other.'
+        : 'Widest gap right now: ' + minsPrecise(spread) + '.'),
+    h('div', { class: 'bars' }, rows.map(([id, ms, role], i) =>
+      h('div', { class: 'bar-row' + (i === rows.length - 1 && rows.length > 1 ? ' least' : '') },
+        h('div', { class: 'who' }, nameOf(id)),
+        h('div', { class: 'bar-track' },
+          h('div', { class: 'bar-fill', style: { width: (max ? ((ms - role) / max) * 100 : 0) + '%' } }),
+          role > 0 ? h('div', { class: 'bar-fill role', style: { width: (max ? (role / max) * 100 : 0) + '%' } }) : null
+        ),
+        h('div', { class: 't' }, minsPrecise(ms))
+      ))),
+    positions().length ? roleLegend() : null,
+    g.out.length ? h('div', { class: 'sec' }, lbl('Gone home'),
+      h('div', { class: 'strip-row', style: { marginTop: '8px' } },
+        g.out.map(id => h('span', { class: 'chip bench' }, nameOf(id), h('span', { class: 't' }, minsPrecise(playedNow(g, id))))))
+    ) : null
+  );
+}
+
+function panelScoring(g) {
+  const sc = score(g);
+  const pts = pointsBy(g);
+  const scorers = Object.entries(pts).sort((a, b) => b[1] - a[1]);
+  return h('div', null,
+    h('div', { class: 'card', style: { textAlign: 'center' } },
+      lbl('Score'),
+      h('div', { class: 'fig', style: { fontSize: '40px', marginTop: '4px' } },
+        h('span', { style: { color: 'var(--on)' } }, sc.us), ' – ', sc.them)
+    ),
+    h('button', { class: 'btn go tall', style: { width: '100%', marginTop: '12px' }, onclick: () => open('score') }, 'Record a basket'),
+    scorers.length ? h('div', { class: 'sec' }, lbl('Points'),
+      h('div', { class: 'strip-row', style: { marginTop: '8px' } },
+        scorers.map(([id, n]) => h('span', { class: 'chip court' }, nameOf(id), h('span', { class: 't' }, n))))) : null,
+    h('div', { class: 'sec' }, lbl('Every basket'),
+      (g.scores || []).length
+        ? h('div', { class: 'ledger', style: { marginTop: '6px' } }, g.scores.slice().reverse().map(x =>
+            h('div', { class: 'ledger-row' + (x.us ? '' : ' them') },
+              h('div', { class: 'pts' }, '+' + x.pts),
+              h('div', { class: 'who' }, x.us ? (x.pid ? nameOf(x.pid) : 'Ours') : 'Opponent'),
+              h('div', { class: 'at' }, (S.cfg.periods > 1 ? periodName(x.period, S.cfg.periods) + ' ' : '') + mmss(x.ms)),
+              h('button', {
+                class: 'btn quiet', style: { minHeight: '34px', padding: '0 10px', fontSize: '12px' },
+                onclick: () => { removeScore(x.id); paintLayer(); }
+              }, 'Delete')
+            )))
+        : h('div', { class: 'empty' }, 'Nothing scored yet.'))
+  );
+}
+
+function panelSquad(g) {
+  const swapPick = panelSquad.pick || null;
+  const setPick = (id) => {
+    if (!swapPick) { panelSquad.pick = id; paintLayer(); return; }
+    if (swapPick === id) { panelSquad.pick = null; paintLayer(); return; }
+    panelSquad.pick = null;
+    swap(swapPick, id);
+    paintLayer();
+  };
+  const court = onCourt(g);
+  const bench = g.squad.filter(id => !g.out.includes(id) && court.indexOf(id) < 0);
+
+  const tapChip = (id, kind, tag) => h('button', {
+    class: 'chip tapable ' + kind + (swapPick === id ? ' picked' : ''),
+    onclick: () => setPick(id)
+  }, nameOf(id), tag ? h('span', { class: 'rtag' }, tag) : null);
+
+  return h('div', null,
+    h('div', { class: 'note' },
+      'Tap one player on the court and one on the bench to swap them right now. The rest of the game replans itself around it.' +
+      (positions().length ? ' Swapping with somebody in a position hands that position over too.' : '')),
+    h('div', { class: 'sec' }, lbl('On the court'),
+      h('div', { class: 'strip-row', style: { marginTop: '8px' } },
+        positions().map(pos => g.posOf[pos.id] ? tapChip(g.posOf[pos.id], 'role', pos.tag) : null),
+        g.field.map(id => tapChip(id, 'court')))),
+    h('div', { class: 'sec' }, lbl('Bench'),
+      bench.length
+        ? h('div', { class: 'strip-row', style: { marginTop: '8px' } }, bench.map(id => tapChip(id, 'bench')))
+        : h('div', { class: 'empty' }, 'Nobody on the bench.'))
+  );
+}
+
+function panelRoster(g) {
+  return h('div', null,
+    h('div', { class: 'note' }, 'Tap a name to mark them here or gone. Someone who leaves comes off the court straight away; the plan fixes itself around it.'),
+    h('div', { class: 'tiles', style: { marginTop: '10px' } },
+      S.roster.map(p => {
+        const out = g.out.includes(p.id);
+        const inSquad = g.squad.includes(p.id) && !out;
+        return h('button', {
+          class: 'tile' + (inSquad ? ' in' : ''),
+          onclick: () => { setAvailable(p.id, !inSquad); paintLayer(); }
+        },
+          h('div', { class: 'who' }, p.name),
+          h('div', { class: 'meta' }, inSquad ? 'Playing' : 'Out'));
+      })),
+    h('button', { class: 'linkrow', style: { marginTop: '14px' }, onclick: () => open('setup', { tab: 'team' }) },
+      h('div', { class: 'cap' }, h('div', { class: 't' }, 'Someone new'), h('div', { class: 's' }, 'Add a name to the team')),
+      h('span', { class: 'chev' }, '›'))
+  );
+}
+
+/* Set the clock exactly. The coach usually knows one of three things:
+   roughly how far off it is, which sub they are up to, or what their
+   watch said at tip-off. Each gets a control. */
+function panelClock(g) {
+  const cfg = S.cfg, total = periodMs(cfg), spp = stintsPerPeriod(cfg);
+  const set = (ms) => { setClock(ms); paintLayer(); };
+  const nudge = (sec) => { syncClock(); set(g.clockMs + sec * 1000); };
+  const big = h('div', { class: 'fig', id: 'clockset-time', style: { fontSize: '52px', lineHeight: 1, marginTop: '4px' } }, mmss(g.clockMs));
+
+  const slider = h('input', {
+    class: 'clock-range', type: 'range', min: 0, max: total, step: 1000, value: g.clockMs,
+    'aria-label': 'Game clock',
+    oninput: (e) => { big.textContent = mmss(Number(e.target.value)); },
+    onchange: (e) => set(Number(e.target.value)),
+  });
+  const ticks = h('div', { class: 'prog-seg clock-ticks' },
+    Array.from({ length: spp - 1 }, (_, k) => h('div', { class: 'tick', style: { left: ((k + 1) / spp) * 100 + '%' } })));
+
+  // wall clock: "we tipped off at 10:32"
+  const kickoff = new Date(Date.now() - g.clockMs);
+  const hhmm = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  const timeIn = h('input', {
+    class: 'input', type: 'time', value: hhmm(kickoff), 'aria-label': 'Time this period started',
+    onchange: (e) => {
+      const m = /^(\d{1,2}):(\d{2})/.exec(e.target.value); if (!m) return;
+      const d = new Date(); d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+      let ms = Date.now() - d.getTime();
+      if (ms < 0) ms += 86400000;
+      set(ms);
+    }
+  });
+
+  return h('div', null,
+    h('div', { class: 'card', style: { textAlign: 'center' } },
+      lbl((cfg.periods === 1 ? 'Game clock' : periodLong(g.period, cfg.periods)) + (g.running ? '' : ' · paused')),
+      big,
+      h('div', { class: 'note', style: { marginTop: '4px' } }, 'of ' + cfg.periodMin + ':00'),
+      h('div', { style: { marginTop: '12px' } }, slider, ticks)
+    ),
+    h('div', { class: 'row', style: { marginTop: '12px' } },
+      h('button', { class: 'btn grow', onclick: () => nudge(-60) }, '−1m'),
+      h('button', { class: 'btn grow', onclick: () => nudge(-10) }, '−10s'),
+      h('button', { class: 'btn grow', onclick: () => nudge(10) }, '+10s'),
+      h('button', { class: 'btn grow', onclick: () => nudge(60) }, '+1m')
+    ),
+    h('div', { class: 'sec' }, lbl('Jump to a sub'),
+      h('div', { class: 'strip-row', style: { marginTop: '8px' } },
+        Array.from({ length: spp }, (_, k) => h('button', {
+          class: 'chip tapable ' + (k === g.stint ? 'court' : 'bench'), onclick: () => set(boundaryMs(cfg, k - 1))
+        }, k === 0 ? 'Start' : 'Sub ' + k, h('span', { class: 't' }, mmss(k === 0 ? 0 : boundaryMs(cfg, k - 1))))))),
+    h('div', { class: 'sec' }, lbl('Or: what time did it start?'),
+      h('div', { class: 'row', style: { marginTop: '8px', alignItems: 'center' } }, timeIn,
+        h('div', { class: 'note', style: { flex: 1 } }, 'By your watch. The clock is worked out from now.'))),
+    h('div', { class: 'note', style: { marginTop: '14px' } },
+      'Moving the clock forward credits that time to whoever is on the court now, as if it had really run. Moving it back takes it off them.')
+  );
+}
+
+function panelEnd(g) {
+  const cfg = S.cfg;
+  return h('div', null,
+    cfg.periods > 1 ? h('button', { class: 'btn tall', style: { width: '100%' }, onclick: () => { close(); raiseDue(true); } },
+      'End the ' + periodLong(g.period, cfg.periods) + ' now') : null,
+    h('button', { class: 'btn danger tall', style: { width: '100%', marginTop: '8px' }, onclick: () => { close(); endGame(); } },
+      'End the game'),
+    h('button', {
+      class: 'btn danger tall', style: { width: '100%', marginTop: '8px' },
+      onclick: () => {
+        if (confirm('Abandon this game? Minutes and points will be lost.')) {
+          S.game = null; close(); save(); render();
+        }
+      }
+    }, 'Abandon — keep nothing'),
+    h('div', { class: 'note', style: { marginTop: '10px' } },
+      String.fromCharCode(8220) + 'End the game' + String.fromCharCode(8221) +
+      ' takes you to the final screen, where you can save it to the season. ' +
+      String.fromCharCode(8220) + 'Abandon' + String.fromCharCode(8221) + ' throws it away.')
+  );
+}
+
+/* --- the scoring sheet: value first, because a coach shooting free
+   throws is usually about to record another one --- */
+const SHOTS = [[1, 'Free throw'], [2, 'Field goal'], [3, 'Three']];
+function sheetScore() {
+  const g = S.game;
+  const court = onCourt(g);
+  const shots = h('div', { class: 'shots' }, SHOTS.map(([v, k]) => h('button', {
+    class: 'shot' + (shotValue === v ? ' on' : ''),
+    'aria-pressed': shotValue === v ? 'true' : 'false',
+    onclick: () => { shotValue = v; paintLayer(); }
+  }, h('span', { class: 'v' }, v), h('span', { class: 'k' }, k))));
+
+  return sheet('Who scored?', [
+    shots,
+    h('div', { class: 'note', style: { margin: '12px 0 10px' } },
+      'Tap a name to give them ' + shotValue + (shotValue === 1 ? ' point' : ' points') + '.'),
+    h('div', { class: 'tiles' },
+      court.map(id => {
+        const role = roleOfPlayer(g.posOf, id);
+        return h('button', {
+          class: 'tile in', onclick: () => { close(); addScore(true, id, shotValue); }
+        },
+          h('div', { class: 'who' }, nameOf(id)),
+          role
+            ? h('div', { class: 'tagrow', style: { marginTop: '3px' } }, rtag(role))
+            : h('div', { class: 'meta' }, 'On the court'));
+      })
+    ),
+    h('button', { class: 'btn tall', style: { width: '100%', marginTop: '10px' }, onclick: () => { close(); addScore(true, null, shotValue); } },
+      'Ours — not sure who'),
+  ],
+    h('div', null,
+      h('div', { class: 'lbl', style: { marginBottom: '8px' } }, 'For the opponent'),
+      h('div', { class: 'row' }, SHOTS.map(([v]) => h('button', {
+        class: 'btn danger grow', onclick: () => { close(); addScore(false, null, v); }
+      }, '+' + v)))
+    ));
+}
+
+/* --------------------------- setup sheet ---------------------------- */
+/* Everything that is not "who is here today" and not "run this game"
+   lives here, and nowhere else. */
+
+function switchRow(title, sub, key, after, disabled) {
+  const cfg = S.cfg;
+  return h('button', {
+    class: 'switch' + (cfg[key] ? ' on' : ''),
+    style: { width: '100%', textAlign: 'left', opacity: disabled ? .45 : 1 },
+    'aria-pressed': cfg[key] ? 'true' : 'false',
+    disabled: !!disabled,
+    onclick: () => { if (disabled) return; cfg[key] = !cfg[key]; after && after(); save(); render(); }
+  },
+    h('div', { class: 'cap' },
+      h('div', { class: 't', style: { fontSize: '15px', fontWeight: 700 } }, title),
+      h('div', { class: 'note' }, sub)),
+    h('span', { class: 'track' })
+  );
+}
+
+function sheetSetup(tab, posId) {
+  const g = S.game;
+  const inPlay = !!(g && (g.state === 'live' || g.state === 'break'));
+
+  if (tab === 'position') {
+    return sheet('Position', [setupPosition(posId, inPlay)],
+      h('button', { class: 'btn go big', style: { width: '100%' }, onclick: () => open('setup', { tab: 'positions' }) }, 'Done'),
+      () => open('setup', { tab: 'positions' }));
+  }
+
+  const tabs = [['team', 'Team'], ['game', 'Game'], ['positions', 'Positions'], ['app', 'App']];
+  const seg = h('div', { class: 'segs', style: { marginBottom: '14px' } },
+    tabs.map(([k, t]) => h('button', { class: tab === k ? 'on' : '', onclick: () => open('setup', { tab: k }) }, t)));
+
+  const panel = tab === 'team' ? setupTeam(inPlay)
+    : tab === 'positions' ? setupPositions(inPlay)
+      : tab === 'app' ? setupApp()
+        : setupGame(inPlay);
+
+  return sheet('Setup', [seg, panel],
+    h('button', { class: 'btn go big', style: { width: '100%' }, onclick: close }, 'Done'));
+}
+
+function setupTeam(inPlay) {
+  const input = h('input', {
+    class: 'input', placeholder: 'Player name', autocapitalize: 'words', autocomplete: 'off',
+  });
+  const add = () => {
+    const n = input.value.trim();
+    if (!n) return;
+    if (S.roster.some(p => p.name.toLowerCase() === n.toLowerCase())) { input.value = ''; return; }
+    // a new player can do anything until told otherwise
+    const pos = {};
+    positions().forEach(x => { pos[x.id] = true; });
+    const p = { id: uid(), name: n, pos };
+    S.roster.push(p);
+    if (!S.lastSquad.includes(p.id)) S.lastSquad.push(p.id);
+    // a child entered while the game is on has clearly just turned up
+    if (inPlay) setAvailable(p.id, true);
+    input.value = '';
+    save(); render();
+    setTimeout(() => { const el = document.querySelector('.sheet .input'); el && el.focus(); }, 0);
+  };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+
+  const inThisGame = (id) => inPlay && S.game.squad.includes(id);
+
+  const seasonIn = h('input', {
+    class: 'input', placeholder: 'e.g. Rockets · Winter 2026', value: S.season.name || '',
+    autocapitalize: 'words', autocomplete: 'off', 'aria-label': 'Season or team name',
+    oninput: (e) => { S.season.name = e.target.value; save(); }
+  });
+
+  return h('div', null,
+    h('div', { class: 'fieldrow' }, lbl('Season or team name'), seasonIn),
+    h('div', { class: 'note', style: { marginTop: '6px' } },
+      'Every game you save is filed under this. Change it in a new season and the old one stays where it is.'),
+
+    h('hr', { class: 'hr' }),
+    h('div', { class: 'row' }, input, h('button', { class: 'btn go', onclick: add }, 'Add')),
+    h('div', { class: 'note', style: { marginTop: '10px' } },
+      inPlay
+        ? 'Anyone added now joins the game straight away.'
+        : positions().length
+          ? 'This list is remembered between games. Tap a player to say which positions they can fill.'
+          : 'This list is remembered between games — you only mark who turned up.'),
+    h('div', { class: 'sec' },
+      S.roster.length
+        ? h('div', { style: { display: 'flex', flexDirection: 'column' } },
+            S.roster.map(p => h('div', {
+              class: 'bar-row',
+              style: { gridTemplateColumns: '1fr auto auto', gap: '8px', padding: '9px 0', borderBottom: '1px solid var(--line)' }
+            },
+              h('div', null,
+                h('div', { class: 'who', style: { fontSize: '16px' } }, p.name),
+                positions().length ? h('div', { class: 'tagrow', style: { marginTop: '4px' } },
+                  positions().map(pos => h('span', {
+                    class: 'rtag' + (p.pos && p.pos[pos.id] ? '' : ' ghost')
+                  }, pos.tag))) : null),
+              positions().length ? h('button', {
+                class: 'btn quiet', style: { minHeight: '38px', padding: '0 12px' },
+                onclick: () => open('setup', { tab: 'positions' })
+              }, 'Edit') : null,
+              inThisGame(p.id)
+                ? h('div', { class: 'note', style: { fontSize: '11px' } }, 'playing')
+                : h('button', {
+                    class: 'btn quiet', style: { minHeight: '38px', padding: '0 12px', color: 'var(--alert)' },
+                    onclick: () => {
+                      S.roster = S.roster.filter(x => x.id !== p.id);
+                      S.lastSquad = S.lastSquad.filter(x => x !== p.id);
+                      save(); render();
+                    }
+                  }, 'Remove')
+            )))
+        : h('div', { class: 'empty' }, 'No players yet.'))
+  );
+}
+
+/* The format can still be changed while a lineup is sitting on screen
+   waiting for tip-off, so the lineup has to follow it. */
+function syncPending() {
+  const g = S.game;
+  if (g && g.state === 'pre') g.pending = computePending(g, true);
+}
+
+function setupGame(inPlay) {
+  const cfg = S.cfg;
+  const spp = stintsPerPeriod(cfg);
+  const secs = Math.round(stintMs(cfg) / 1000);
+  const per = periodWord(cfg.periods);
+
+  return h('div', null,
+    inPlay ? h('div', { class: 'card', style: { marginBottom: '14px' } },
+      h('div', { class: 'note' },
+        'The format is locked while a game is on, so the plan cannot shift under your feet. ' +
+        'End the game first if you need to change it.')) : null,
+
+    h('div', { class: 'segs', style: { marginBottom: '6px', opacity: inPlay ? .45 : 1 } },
+      [[1, 'Full game'], [2, 'Halves'], [4, 'Quarters']].map(([n, t]) =>
+        h('button', {
+          class: cfg.periods === n ? 'on' : '', disabled: inPlay,
+          onclick: () => { if (inPlay) return; cfg.periods = n; syncPending(); save(); render(); }
+        }, t))),
+    h('div', { class: 'note', style: { margin: '0 0 12px' } },
+      cfg.periods === 1
+        ? 'One running clock, no break. ' + cfg.periodMin + ' minutes, ' + spp + ' shifts.'
+        : cfg.periods + ' × ' + cfg.periodMin + ' min, with a break between each.'),
+
+    h('div', { class: 'steps' },
+      stepper(cfg.periods === 1 ? 'Game length' : 'Each ' + per, cfg.periodMin + ' min',
+        cfg.periodMin, 1, 60, v => { cfg.periodMin = v; syncPending(); }, inPlay),
+      stepper('Sub every',
+        spp + ' × ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') + ' per ' + per,
+        cfg.stintMin, 1, 20, v => { cfg.stintMin = v; syncPending(); }, inPlay),
+      stepper('On the court', positions().length ? 'including the ' + positions().length + ' position' + (positions().length === 1 ? '' : 's') : 'five a side is the usual',
+        cfg.onField, 1, 11, v => { cfg.onField = v; syncPending(); }, inPlay)
+    ),
+
+    h('hr', { class: 'hr' }),
+    h('button', { class: 'linkrow', onclick: () => open('setup', { tab: 'positions' }) },
+      h('div', { class: 'cap' },
+        h('div', { class: 't' }, 'Positions'),
+        h('div', { class: 's' }, positions().length
+          ? positions().map(p => p.name + ' (' + eligibleIds(p.id).length + ')').join(' · ')
+          : 'None yet — add a point guard, say')),
+      h('span', { class: 'chev' }, '›'))
+  );
+}
+
+/* ---- positions ----
+   The soccer app had one of these and called it the keeper. Here the
+   coach names their own, says who is allowed to fill each, and how
+   often it changes hands. */
+const SUGGESTED = [
+  ['Point guard', 'PG'], ['Shooting guard', 'SG'], ['Small forward', 'SF'],
+  ['Power forward', 'PF'], ['Center', 'C'],
+];
+function autoTag(name) {
+  const words = String(name).trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  const t = words.length === 1 ? words[0].slice(0, 2) : words.map(w => w[0]).join('');
+  return t.slice(0, 3).toUpperCase();
+}
+
+function addPosition(name, tag) {
+  const pos = { id: uid(), name: name, tag: tag || autoTag(name), every: 1 };
+  S.cfg.positions.push(pos);
+  // everybody can do it until the coach says otherwise — a position with
+  // nobody eligible would silently do nothing, which is worse
+  S.roster.forEach(p => { if (!p.pos) p.pos = {}; p.pos[pos.id] = true; });
+  syncPending();
+  save();
+  open('setup', { tab: 'position', posId: pos.id });
+}
+
+function setupPositions(inPlay) {
+  const list = positions();
+  return h('div', null,
+    inPlay ? h('div', { class: 'card', style: { marginBottom: '14px' } },
+      h('div', { class: 'note' }, 'Positions are locked while a game is on. Use ' +
+        String.fromCharCode(8220) + 'Swap two players now' + String.fromCharCode(8221) +
+        ' to move one by hand.')) : null,
+
+    h('div', { class: 'note' },
+      'A position is a slot that gets filled every shift from the players you allow into it. ' +
+      'Leave this empty and everybody is simply on the court.'),
+
+    list.length ? h('div', { class: 'sec', style: { display: 'flex', flexDirection: 'column', gap: '7px' } },
+      list.map(pos => {
+        const n = eligibleIds(pos.id).length;
+        return h('button', {
+          class: 'linkrow', disabled: inPlay, style: { opacity: inPlay ? .45 : 1 },
+          onclick: () => open('setup', { tab: 'position', posId: pos.id })
+        },
+          h('span', { class: 'rtag' }, pos.tag),
+          h('div', { class: 'cap' },
+            h('div', { class: 't' }, pos.name),
+            h('div', { class: 's' },
+              n + ' of ' + S.roster.length + ' eligible · changes every ' +
+              pos.every + ' shift' + (pos.every === 1 ? '' : 's'))),
+          h('span', { class: 'chev' }, '›')
+        );
+      })
+    ) : h('div', { class: 'empty', style: { marginTop: '8px' } }, 'No positions yet.'),
+
+    inPlay ? null : h('div', { class: 'sec' },
+      lbl('Add a position'),
+      h('div', { class: 'strip-row', style: { marginTop: '8px' } },
+        SUGGESTED.filter(([n]) => !list.some(p => p.name.toLowerCase() === n.toLowerCase()))
+          .map(([n, t]) => h('button', { class: 'chip tapable bench', onclick: () => addPosition(n, t) }, '+ ' + n)),
+        h('button', { class: 'chip tapable bench', onclick: () => addPosition('', '') }, '+ Something else')
+      ))
+  );
+}
+
+function setupPosition(posId, inPlay) {
+  const pos = positionById(posId);
+  if (!pos) return h('div', { class: 'empty' }, 'That position is gone.');
+  const eligible = eligibleIds(pos.id);
+
+  const nameIn = h('input', {
+    class: 'input', placeholder: 'Point guard', value: pos.name, autocapitalize: 'words', autocomplete: 'off',
+    'aria-label': 'Position name',
+    oninput: (e) => {
+      const hadAuto = !pos.tag || pos.tag === autoTag(pos.name);
+      pos.name = e.target.value;
+      if (hadAuto) { pos.tag = autoTag(pos.name); tagIn.value = pos.tag; }
+      save();
+    }
+  });
+  const tagIn = h('input', {
+    class: 'input', placeholder: 'PG', value: pos.tag, maxlength: '3', autocomplete: 'off',
+    style: { width: '92px', flex: 'none', textTransform: 'uppercase' }, 'aria-label': 'Short tag',
+    oninput: (e) => { pos.tag = e.target.value.toUpperCase().slice(0, 3); save(); }
+  });
+
+  return h('div', null,
+    h('div', { class: 'fieldrow' }, lbl('Name'), nameIn),
+    h('div', { class: 'fieldrow' }, lbl('Short tag · shown on the chips'),
+      h('div', { class: 'row' }, tagIn,
+        h('div', { class: 'note', style: { flex: 1, alignSelf: 'center' } },
+          'Two or three letters. It is what you will read at arm{S}s length.'.replace('{S}', String.fromCharCode(8217))))),
+
+    h('div', { class: 'steps', style: { marginTop: '14px' } },
+      stepper('Changes every', pos.every === 1
+        ? 'a new ' + (pos.name || 'holder') + ' at every sub'
+        : 'held for ' + pos.every + ' shifts at a time',
+        pos.every || 1, 1, 12, v => { pos.every = v; syncPending(); }, inPlay)),
+
+    h('hr', { class: 'hr' }),
+    h('div', { class: 'sec-head' }, lbl('Who can play it'),
+      h('div', { class: 'note' }, eligible.length + ' of ' + S.roster.length)),
+
+    eligible.length === 0 ? h('div', { class: 'warnbox', style: { marginBottom: '10px' } },
+      h('span', null, '!'),
+      h('div', null, h('b', null, 'Nobody can fill this.'),
+        ' The slot will just be an ordinary one on the court.'))
+      : eligible.length < 2 ? h('div', { class: 'warnbox', style: { marginBottom: '10px' } },
+        h('span', null, '!'),
+        h('div', null, h('b', null, 'Only one player can fill this.'),
+          ' They will be on the court every single shift and get far more minutes than anyone else. ' +
+          'Allow a second and the job — and the minutes — will share out.'))
+        : null,
+
+    h('div', { class: 'tiles' }, S.roster.map(p => {
+      const on = !!(p.pos && p.pos[pos.id]);
+      return h('button', {
+        class: 'tile' + (on ? ' role' : ''), 'aria-pressed': on ? 'true' : 'false',
+        disabled: inPlay,
+        onclick: () => {
+          if (!p.pos) p.pos = {};
+          p.pos[pos.id] = !on;
+          if (!p.pos[pos.id]) delete p.pos[pos.id];
+          syncPending(); save(); paintLayer();
+        }
+      },
+        h('div', { class: 'who' }, p.name),
+        h('div', { class: 'meta' }, on ? 'Can' : 'Cannot'));
+    })),
+
+    h('div', { class: 'row', style: { marginTop: '14px' } },
+      h('button', {
+        class: 'btn quiet grow', disabled: inPlay,
+        onclick: () => { S.roster.forEach(p => { if (!p.pos) p.pos = {}; p.pos[pos.id] = true; }); syncPending(); save(); paintLayer(); }
+      }, 'Everyone'),
+      h('button', {
+        class: 'btn quiet grow', disabled: inPlay,
+        onclick: () => { S.roster.forEach(p => { if (p.pos) delete p.pos[pos.id]; }); syncPending(); save(); paintLayer(); }
+      }, 'Nobody')
+    ),
+
+    h('button', {
+      class: 'btn danger', style: { width: '100%', marginTop: '14px' }, disabled: inPlay,
+      onclick: () => {
+        if (!confirm('Remove ' + (pos.name || 'this position') + '? Who can fill it is forgotten too.')) return;
+        S.cfg.positions = positions().filter(x => x.id !== pos.id);
+        S.roster.forEach(p => { if (p.pos) delete p.pos[pos.id]; });
+        syncPending(); save();
+        open('setup', { tab: 'positions' });
+      }
+    }, 'Remove this position')
+  );
+}
+
+function setupApp() {
+  const cfg = S.cfg;
+  const volumePct = Math.round(clamp(Number(cfg.volume == null ? 0.75 : cfg.volume), 0, 1) * 100);
+  const volumeValue = h('span', { class: 'fig', id: 'volume-value' }, volumePct + '%');
+  const volume = h('input', {
+    class: 'volume-range', type: 'range', min: 0, max: 100, step: 5, value: volumePct,
+    'aria-label': 'Alert volume', disabled: !cfg.sound,
+    oninput: (e) => {
+      cfg.volume = clamp(Number(e.target.value) / 100, 0, 1);
+      volumeValue.textContent = Math.round(cfg.volume * 100) + '%';
+      save();
+    }
+  });
+  return h('div', null,
+    h('div', { class: 'audio-control' },
+      h('div', { class: 'audio-head' },
+        h('div', null,
+          h('div', { class: 'nm' }, 'Alert volume'),
+          h('div', { class: 'note' }, cfg.sound ? 'Sub alerts, baskets and the buzzer' : 'Sound is muted')),
+        volumeValue),
+      volume,
+      h('button', {
+        class: 'btn' + (cfg.sound ? ' danger' : ' go'), style: { width: '100%' },
+        'aria-pressed': cfg.sound ? 'false' : 'true',
+        onclick: () => { cfg.sound = !cfg.sound; save(); render(); }
+      }, cfg.sound ? 'Mute sound' : 'Unmute sound')
+    ),
+    h('div', { class: 'note', style: { margin: '9px 0 12px' } },
+      'A warning sounds 30 seconds before each sub, again when it is due, and at the final buzzer.'),
+    switchRow('Vibrate', 'In case the phone is in a pocket.', 'haptics'),
+    switchRow('Try to sound with the screen off',
+      'Works on some phones, not others. Keeping the screen on is the only sure way.', 'keepAlive', () => keepAlive.sync()),
+    h('hr', { class: 'hr' }),
+    lbl('Screen'),
+    h('div', { class: 'segs', style: { marginTop: '8px' } },
+      [['auto', 'Auto'], ['day', 'Daylight'], ['night', 'Night']].map(([k, t]) =>
+        h('button', { class: cfg.theme === k ? 'on' : '', onclick: () => { cfg.theme = k; save(); render(); } }, t))),
+    h('div', { class: 'note', style: { marginTop: '8px' } },
+      'Daylight is a high-contrast mode for a bright gym, not just a light theme.'),
+    h('hr', { class: 'hr' }),
+    h('button', { class: 'linkrow', onclick: () => open('backup') },
+      h('div', { class: 'cap' },
+        h('div', { class: 't' }, 'Backup'),
+        h('div', { class: 's' }, 'Export or import the whole season')),
+      h('span', { class: 'chev' }, '›'))
+  );
+}
+
+/* --- backup: a browser clean-up should not cost a season --- */
+function sheetBackup() {
+  const fileIn = h('input', {
+    type: 'file', accept: 'application/json,.json', style: { display: 'none' },
+    onchange: (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => importBackup(String(r.result));
+      r.onerror = () => toast('Could not read that file');
+      r.readAsText(f);
+    }
+  });
+  return sheet('Backup', [
+    h('div', { class: 'note' },
+      'Everything lives on this phone and nowhere else. A browser clearing its storage would take the season with it, ' +
+      'so keep a copy somewhere — the file holds the team, the format, the positions and every saved game.'),
+    h('div', { class: 'sec' },
+      h('button', { class: 'btn go tall', style: { width: '100%' }, onclick: downloadBackup }, 'Export a backup file'),
+      h('button', { class: 'btn tall', style: { width: '100%', marginTop: '8px' }, onclick: () => fileIn.click() }, 'Import a backup file'),
+      fileIn),
+    h('div', { class: 'note', style: { marginTop: '10px' } },
+      'Importing merges by game, so the same file twice is harmless, and two phones can be put together.'),
+    h('div', { class: 'sec' }, lbl('On this phone'),
+      h('div', { class: 'note', style: { marginTop: '6px' } },
+        S.history.length + ' saved game' + (S.history.length === 1 ? '' : 's') + ' · ' +
+        S.roster.length + ' player' + (S.roster.length === 1 ? '' : 's') + ' · ' +
+        seasonNames().filter(Boolean).length + ' season' + (seasonNames().filter(Boolean).length === 1 ? '' : 's')))
+  ],
+    h('button', { class: 'btn grow', style: { width: '100%' }, onclick: close }, 'Done'));
+}
+
+/* --- period break (never seen in a one-period game) --- */
+function curtainBreak(g) {
+  const cfg = S.cfg, sc = score(g);
+  const p = g.pending;
+  const held = p ? holderIds(p.posOf) : [];
+  const benchNext = p ? g.squad.filter(id => !g.out.includes(id) && !p.field.includes(id) && held.indexOf(id) < 0) : [];
+  const next = periodLong(g.period + 1, cfg.periods);
+  const since = Date.now() - (g.breakAt || Date.now());
+  return h('div', { class: 'curtain' + (since >= BREAK_NAG_MS ? ' overlong' : ''), id: 'curtain-break' },
+    h('div', { style: { flex: '0 0 auto', display: 'flex', alignItems: 'flex-start', gap: '12px' } },
+      h('div', { style: { flex: 1 } },
+        lbl(periodLong(g.period, cfg.periods) + ' over'),
+        h('div', { class: 'big-label', style: { marginTop: '4px' } }, breakName(g.period, cfg.periods)),
+        h('div', { class: 'score-line', style: { marginTop: '10px' } },
+          h('span', { style: { color: 'var(--on)' } }, sc.us), ' – ', sc.them)),
+      h('div', { class: 'break-timer' },
+        lbl('Break so far'),
+        h('div', { class: 'fig', id: 'break-elapsed' }, mmss(since)),
+        h('div', { class: 'note break-warn' }, 'Has the ' + next + ' started?'))
+    ),
+    h('div', { class: 'scroll', style: { padding: '18px 0 0', flex: 1 } },
+      p ? h('div', null,
+        h('div', { class: 'sec-head' }, lbl('Starting the ' + next),
+          h('div', { class: 'note' }, lineupPick ? 'Now tap who swaps with them' : 'Tap two names to swap')),
+        h('div', { class: 'strip-row' },
+          positions().map(pos => p.posOf[pos.id] ? pickChip(g, p.posOf[pos.id], 'role', pos.tag) : null),
+          p.field.map(id => pickChip(g, id, 'court'))),
+        benchNext.length ? h('div', { style: { marginTop: '14px' } },
+          lbl('Starting on the bench'),
+          h('div', { class: 'strip-row', style: { marginTop: '8px' } },
+            benchNext.map(id => pickChip(g, id, 'bench')))
+        ) : null
+      ) : null,
+      h('div', { class: 'sec' }, lbl('Minutes so far'),
+        h('div', { style: { marginTop: '8px' } }, panelMinutes(g)))
+    ),
+    h('div', { style: { paddingTop: '10px' } },
+      h('div', { class: 'row' },
+        h('button', { class: 'btn square', onclick: () => open('sheet', { tab: 'menu' }), 'aria-label': 'Game menu' }, '☰'),
+        h('button', { class: 'btn go big grow break-go', onclick: startNextPeriod }, 'Start the ' + next)),
+      h('button', {
+        class: 'btn quiet', style: { width: '100%', marginTop: '6px' },
+        onclick: () => { startNextPeriod(); open('sheet', { tab: 'clock' }); }
+      }, 'Already started — set the clock')
+    )
+  );
+}
+
+/* --- the final buzzer ---
+   The game is over; the job now is to get it into the season before the
+   phone goes back in a pocket. Everything on this screen serves that. */
+function curtainFullTime(g) {
+  const sc = score(g);
+  const rec = gameRecord(g);
+  const v = resultOf(rec);
+  const season = (g.meta.season || '').trim();
+
+  const dateIn = h('input', {
+    class: 'input', type: 'date', value: g.meta.date || todayISO(), 'aria-label': 'Game date',
+    onchange: (e) => { g.meta.date = e.target.value || todayISO(); save(); }
+  });
+  const oppIn = h('input', {
+    class: 'input', placeholder: 'Opponent', value: g.meta.opponent || '',
+    autocapitalize: 'words', autocomplete: 'off', 'aria-label': 'Opponent',
+    oninput: (e) => { g.meta.opponent = e.target.value; save(); }
+  });
+  const notesIn = h('textarea', {
+    class: 'input', placeholder: 'Anything worth remembering — short bench, who had a great game, what to work on.',
+    'aria-label': 'Notes',
+    oninput: (e) => { g.meta.notes = e.target.value; save(); }
+  });
+  notesIn.value = g.meta.notes || '';
+
+  return h('div', { class: 'curtain' },
+    h('div', { class: 'ft-head', style: { flex: '0 0 auto' } },
+      h('div', { class: 'cap' },
+        lbl('Final'),
+        h('div', { class: 'score-line', style: { marginTop: '6px' } },
+          h('span', { style: { color: 'var(--on)' } }, sc.us), ' – ', sc.them),
+        h('div', { class: 'verdict ' + v },
+          v === 'win' ? 'A win.' : v === 'loss' ? 'Next week.' : 'Honours even.')),
+      h('span', { class: 'pill ' + v, style: { marginTop: '6px' } },
+        v === 'win' ? 'WON' : v === 'loss' ? 'LOST' : 'TIED')
+    ),
+
+    h('div', { class: 'scroll', style: { padding: '18px 0 0', flex: 1 } },
+      h('div', { class: 'row' }, dateIn, oppIn),
+
+      h('div', { class: 'sec' }, lbl('Box score'),
+        h('div', { style: { marginTop: '8px' } }, boxScore(rec))),
+
+      h('div', { class: 'sec' },
+        h('div', { class: 'sec-head' }, lbl('Minutes')),
+        h('div', { class: 'bars' }, (() => {
+          const rows = rec.players.slice().sort((a, b) => b.ms - a.ms);
+          const max = rows.length ? rows[0].ms || 1 : 1;
+          return rows.map(p => {
+            const role = Object.keys(p.roles || {}).reduce((t, k) => t + p.roles[k], 0);
+            return h('div', { class: 'bar-row' },
+              h('div', { class: 'who' }, p.name),
+              h('div', { class: 'bar-track' },
+                h('div', { class: 'bar-fill', style: { width: ((p.ms - role) / max) * 100 + '%' } }),
+                role > 0 ? h('div', { class: 'bar-fill role', style: { width: (role / max) * 100 + '%' } }) : null),
+              h('div', { class: 't' }, minsPrecise(p.ms)));
+          });
+        })()),
+        positions().length ? roleLegend() : null),
+
+      h('div', { class: 'sec' }, lbl('Notes'), h('div', { style: { marginTop: '8px' } }, notesIn)),
+
+      rec.scores.length ? h('div', { class: 'sec' }, lbl('How it was scored'),
+        h('div', { style: { marginTop: '6px' } }, ledger(rec.scores, S.cfg.periods))) : null
+    ),
+
+    h('div', { style: { paddingTop: '10px' } },
+      h('div', { class: 'note', style: { textAlign: 'center', marginBottom: '8px' } },
+        season
+          ? 'Saves to ' + String.fromCharCode(8220) + season + String.fromCharCode(8221)
+          : 'No season name yet — it will save under an unnamed season.'),
+      h('div', { class: 'row' },
+        h('button', {
+          class: 'btn grow', onclick: () => copyText(gameSummary(gameRecord(g)), 'Summary copied')
+        }, 'Copy'),
+        h('button', {
+          class: 'btn go big grow', onclick: () => {
+            const id = saveFinishedGame(g);
+            go('game', { gameId: id });
+            toast('Saved to the season');
+          }
+        }, 'Save to the season')
+      ),
+      h('button', {
+        class: 'btn quiet', style: { width: '100%', marginTop: '6px' },
+        onclick: () => {
+          if (!confirm('Throw this game away? Its points and minutes will not be in the season.')) return;
+          S.game = null; save(); render();
+        }
+      }, 'Discard it')
+    )
+  );
+}
+
+/* ------------------------------ the tick ---------------------------- */
+/* Only the numbers that change every second get rewritten; the rest of
+   the screen is left alone so a re-render never eats a tap. */
+let lastHeartbeat = 0;
+function tick() {
+  const g = S.game;
+  if (!g || g.state === 'pre') return;
+  if (g.running) syncClock();
+
+  const cfg = S.cfg;
+  const bMs = boundaryMs(cfg, g.stint);
+
+  // Give the coach one early warning without interrupting play.
+  if (g.state === 'live' && !g.due && g.running && bMs < periodMs(cfg) &&
+      bMs - g.clockMs <= 30000 && g.warnedStint !== g.stint) {
+    g.warnedStint = g.stint;
+    horn.subSoon(); buzz([100, 70, 100]);
+    save();
+  }
+
+  // The period ending is checked on its own, so a coach who subs on the
+  // fly and never taps "subs made" still gets a buzzer.
+  if (g.state === 'live' && g.clockMs >= periodMs(cfg) - 1) { raiseDue(true); return; }
+  if (g.state === 'live' && !g.due && g.clockMs >= bMs - 1) { raiseDue(false); return; }
+
+  // A missed sub keeps shouting once a minute until it is dealt with.
+  if (g.state === 'live' && g.due && g.running && Date.now() - (g.nagAt || 0) >= 60000) {
+    g.nagAt = Date.now();
+    horn.subDue(); buzz([180, 90, 180]);
+  }
+
+  // A break that has run long is most likely a period that started
+  // without the clock. Show how long, and start nagging after a while.
+  if (g.state === 'break') {
+    const since = Date.now() - (g.breakAt || Date.now());
+    const el = document.getElementById('break-elapsed');
+    if (el) el.textContent = mmss(since);
+    const long = since >= BREAK_NAG_MS;
+    const cur = document.getElementById('curtain-break');
+    if (cur) cur.classList.toggle('overlong', long);
+    if (long && Date.now() - (g.nagAt || 0) >= 60000) {
+      g.nagAt = Date.now();
+      horn.subDue(); buzz([180, 90, 180]);
+      save();
+    }
+  }
+
+  // keep the saved clock fresh so a reload can pick up where it left off
+  if (g.running && Date.now() - lastHeartbeat > 5000) { lastHeartbeat = Date.now(); save(true); }
+
+  const t = document.getElementById('rail-time');
+  if (t) {
+    t.textContent = mmss(g.clockMs);
+    t.classList.toggle('paused', !g.running);
+  }
+  const pc = document.getElementById('period-chip');
+  if (pc) pc.classList.toggle('live', !!g.running);
+
+  const cd = document.getElementById('hero-cd');
+  if (cd) {
+    const left = Math.max(0, bMs - g.clockMs);
+    cd.textContent = g.due ? '+' + mmss(g.clockMs - bMs) : mmss(left);
+    cd.classList.toggle('warn', !g.due && left <= 30000);
+  }
+  const sub = document.getElementById('hero-sub');
+  if (sub) sub.textContent = heroNote(g);
+  const bar = document.getElementById('prog-live');
+  if (bar) bar.style.width = (g.clockMs / periodMs(cfg)) * 100 + '%';
+}
+setInterval(tick, 250);
+
+/* Recover from a reload mid-game. A browser tab that reloaded two
+   seconds ago should not cost the team two seconds of game clock, but a
+   phone that has been shut in a bag for an hour should not gain an hour
+   either — so short gaps are honoured and long ones just pause. */
+(function recover() {
+  const g = S.game;
+  if (!g || !g.running) return;
+  const gap = Date.now() - (S.savedAt || 0);
+  if (gap >= 0 && gap < 5 * 60000) {
+    g.clockMs = Math.min(periodMs(S.cfg), g.clockMs + gap);
+    g.runBase = g.clockMs;
+    g.runFrom = Date.now();
+  } else {
+    g.running = false;
+    g.runFrom = null;
+  }
+})();
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input, textarea')) return;
+  const g = S.game;
+  if (e.key === 'Escape' && overlay) { close(); return; }
+  if (!g || g.state === 'pre') return;
+  if (e.code === 'Space') { e.preventDefault(); g.running ? pauseClock() : startClock(); }
+  if (e.key.toLowerCase() === 's' && g.due) applySubs();
+  if (e.key.toLowerCase() === 'z' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); undo(); }
+});
+
+render();
+</script>
+</body>
+</html>
